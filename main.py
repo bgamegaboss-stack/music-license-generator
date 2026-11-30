@@ -12,13 +12,14 @@ import re
 import sqlite3
 import shutil
 import time
+import asyncio
 from datetime import datetime
 from fpdf import FPDF
 import zipfile
 import numpy as np
 import customtkinter as ctk
 import sounddevice as sd
-from scipy.signal import butter, lfilter, fftconvolve
+from scipy.signal import butter, lfilter, fftconvolve, resample
 from scipy.ndimage import uniform_filter1d
 import matplotlib.pyplot as plt
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
@@ -33,6 +34,12 @@ try:
 except ImportError:
     HAS_QRCODE = False
 
+try:
+    import edge_tts
+    HAS_EDGE_TTS = True
+except ImportError:
+    HAS_EDGE_TTS = False
+
 if getattr(sys, 'frozen', False):
     script_dir = os.path.dirname(sys.executable)
 else:
@@ -45,21 +52,24 @@ THEMES = {
         "border": "#333333", "text_primary": "#FFFFFF", "text_secondary": "#A0A0A0",
         "text_dim": "#666666", "accent": "#007AFF", "accent_hover": "#0066CC",
         "accent_light": "#E5F1FF", "success": "#34C759", "warning": "#FF9500",
-        "danger": "#FF3B30", "waveform": "#00E5FF", "spectrum": "#FF6B35"
+        "danger": "#FF3B30", "waveform": "#00E5FF", "spectrum": "#FF6B35",
+        "clip": "#FF0000", "lufs": "#00FF00"
     },
     "light": {
         "app": "#F2F2F7", "card": "#FFFFFF", "card_hover": "#F9F9FB",
         "border": "#E5E5EA", "text_primary": "#1C1C1E", "text_secondary": "#3A3A3C",
         "text_dim": "#8E8E93", "accent": "#007AFF", "accent_hover": "#0066CC",
         "accent_light": "#E5F1FF", "success": "#34C759", "warning": "#FF9500",
-        "danger": "#FF3B30", "waveform": "#007AFF", "spectrum": "#FF3B30"
+        "danger": "#FF3B30", "waveform": "#007AFF", "spectrum": "#FF3B30",
+        "clip": "#FF0000", "lufs": "#00AA00"
     },
     "midnight": {
         "app": "#0A0A1F", "card": "#151530", "card_hover": "#1F1F45",
         "border": "#2A2A55", "text_primary": "#E0E0FF", "text_secondary": "#A0A0C0",
         "text_dim": "#606080", "accent": "#7C4DFF", "accent_hover": "#651FFF",
         "accent_light": "#EDE7F6", "success": "#00E676", "warning": "#FFAB40",
-        "danger": "#FF5252", "waveform": "#7C4DFF", "spectrum": "#FF4081"
+        "danger": "#FF5252", "waveform": "#7C4DFF", "spectrum": "#FF4081",
+        "clip": "#FF1744", "lufs": "#00E676"
     }
 }
 
@@ -92,69 +102,104 @@ PRESETS = {
     "Electronic": {"prompt": "upbeat electronic dance music, energetic synths, driving beat, 128 bpm", "bpm": 128, "key": "A major"},
 }
 
+# Голоса edge-tts
+TTS_VOICES = {
+    "ru_female_1": "ru-RU-SvetlanaNeural",
+    "ru_female_2": "ru-RU-DariyaNeural",
+    "ru_male_1": "ru-RU-DmitryNeural",
+    "ru_male_2": "ru-RU-MaximNeural",
+    "en_female_1": "en-US-JennyNeural",
+    "en_female_2": "en-US-AriaNeural",
+    "en_male_1": "en-US-GuyNeural",
+    "en_male_2": "en-US-DavisNeural",
+}
+
+TTS_VOICE_LABELS = {
+    "ru_female_1": "🇷🇺 Светлана (жен)",
+    "ru_female_2": "🇷🇺 Дарья (жен)",
+    "ru_male_1": "🇷🇺 Дмитрий (муж)",
+    "ru_male_2": "🇷🇺 Максим (муж)",
+    "en_female_1": "🇬🇧 Jenny (female)",
+    "en_female_2": "🇬🇧 Aria (female)",
+    "en_male_1": "🇬🇧 Guy (male)",
+    "en_male_2": "🇬🇧 Davis (male)",
+}
+
 EFFECT_DESCRIPTIONS = {
-    "reverb": "Эхо/пространство. Эффект 'большого зала' — звук объёмнее и шире.",
-    "delay": "Повтор. Звук повторяется с задержкой, как ритмичное эхо.",
-    "pitch_up": "Выше на 2 полутона. Мелодия светлее и выше.",
-    "pitch_down": "Ниже на 2 полутона. Мелодия темнее и ниже.",
-    "speed_up": "Быстрее на 20%. Темп выше.",
-    "reverse": "Задом наперёд. Проигрывает трек в обратную сторону.",
-    "bass": "Усиление баса. Низкие частоты громче — звук 'жирнее'.",
-    "normalize": "Выровнять громкость. Стандартная громкость.",
-    "master": "Авто-мастеринг. Компрессор + лимитер + нормализация.",
-    "harmonizer": "Гармонии. Добавляет октавы и квинты.",
-    "gate": "Убрать шум. Глушит тихие участки.",
-    "ab": "Сравнить. По очереди оригинал и обработанный.",
-    "undo": "Отменить. Возврат к предыдущему состоянию.",
-    "redo": "Вернуть. Повтор отменённого.",
-    "copy_hash": "Копировать SHA-256 хеш файла.",
-    "stems": "Разделить на бас/средние/высокие отдельными файлами.",
-    "sidechain": "Сайдчейн. Приглушение под ритм — эффект 'дыхания'.",
-    "vinyl": "Винил. Тёплый шум + wow/flutter — lo-fi атмосфера.",
-    "game_export": "Game Ready. Пакет для Godot/Unity с .meta.",
+    "reverb": "Эхо/пространство. Эффект 'большого зала'.",
+    "delay": "Повтор. Звук повторяется с задержкой.",
+    "pitch_up": "Выше на 2 полутона.",
+    "pitch_down": "Ниже на 2 полутона.",
+    "speed_up": "Быстрее на 20%.",
+    "reverse": "Задом наперёд.",
+    "bass": "Усиление баса.",
+    "normalize": "Выровнять громкость.",
+    "master": "Авто-мастеринг.",
+    "harmonizer": "Гармонии.",
+    "gate": "Убрать шум.",
+    "ab": "Сравнить оригинал и обработку.",
+    "undo": "Отменить.",
+    "redo": "Вернуть.",
+    "copy_hash": "Копировать SHA-256 хеш.",
+    "stems": "Разделить на бас/средние/высокие.",
+    "sidechain": "Сайдчейн — эффект 'дыхания'.",
+    "vinyl": "Винил — lo-fi атмосфера.",
+    "game_export": "Game Ready пакет для Godot/Unity.",
+    "graphic_eq": "10-полосный графический эквалайзер.",
+    "volume_automation": "Рисовать кривую громкости мышкой.",
+    "lufs_meter": "Измеритель громкости по стандарту стриминга.",
+    "batch_export": "Экспорт во все форматы сразу.",
+    "tts": "Синтез речи — голос из текста (Microsoft Azure).",
+    "tts_mix": "Микшировать голос с текущим треком.",
 }
 
 PRESET_DESCRIPTIONS = {
-    "Synthwave": "Ретро-электроника 80-х, как в киберпанк-гонках.",
-    "Cyberpunk": "Жёсткий индастриал-техно с искажениями.",
-    "Epic Orchestral": "Мощный оркестр для трейлеров и финальных битв.",
-    "Lo-fi Chill": "Спокойный бит для фона и учёбы.",
-    "Trap": "Агрессивный хип-хоп с глубоким басом 808.",
-    "Ambient": "Медитативный космический эмбиент без ритма.",
-    "Dark Cinematic": "Тревожная атмосфера для хоррора и напряжённых сцен.",
-    "Electronic": "Энергичный танцевальный трек с драйвом.",
+    "Synthwave": "Ретро-электроника 80-х.",
+    "Cyberpunk": "Жёсткий индастриал-техно.",
+    "Epic Orchestral": "Мощный оркестр для трейлеров.",
+    "Lo-fi Chill": "Спокойный бит для фона.",
+    "Trap": "Агрессивный хип-хоп с басом 808.",
+    "Ambient": "Медитативный эмбиент.",
+    "Dark Cinematic": "Тревожная атмосфера для хоррора.",
+    "Electronic": "Энергичный танцевальный трек.",
 }
 
 RU_COMMANDS = {
     "обрежь": "trim", "обрезать": "trim", "trim": "trim",
-    "фейд ин": "fade in", "fade in": "fade in", "плавное начало": "fade in",
-    "фейд аут": "fade out", "fade out": "fade out", "плавный конец": "fade out",
-    "громче": "louder", "louder": "louder", "усиль": "louder",
-    "луп": "loop", "loop": "loop", "зациклить": "loop", "цикл": "loop",
+    "фейд ин": "fade in", "fade in": "fade in",
+    "фейд аут": "fade out", "fade out": "fade out",
+    "громче": "louder", "louder": "louder",
+    "луп": "loop", "loop": "loop", "зациклить": "loop",
     "реверс": "reverse", "reverse": "reverse", "обратно": "reverse",
-    "реверб": "reverb", "reverb": "reverb", "эхо": "reverb", "зал": "reverb",
-    "дилей": "delay", "delay": "delay", "задержка": "delay",
-    "бас": "bass", "bass": "bass", "низкие": "bass", "саб": "bass",
-    "нормализ": "normalize", "normalize": "normalize", "выровнять": "normalize",
-    "мастер": "master", "master": "master", "мастеринг": "master",
+    "реверб": "reverb", "reverb": "reverb", "эхо": "reverb",
+    "дилей": "delay", "delay": "delay",
+    "бас": "bass", "bass": "bass", "низкие": "bass",
+    "нормализ": "normalize", "normalize": "normalize",
+    "мастер": "master", "master": "master",
     "гармонии": "harmonizer", "harmonizer": "harmonizer",
-    "гейт": "gate", "gate": "gate", "убрать шум": "gate",
+    "гейт": "gate", "gate": "gate",
     "сравнить": "ab", "ab": "ab",
     "отмена": "undo", "undo": "undo",
     "вернуть": "redo", "redo": "redo",
     "хеш": "copy_hash", "copy_hash": "copy_hash",
-    "стемы": "stems", "stems": "stems", "разделить": "stems", "дорожки": "stems",
-    "питч": "pitch", "pitch": "pitch", "высота": "pitch",
+    "стемы": "stems", "stems": "stems",
+    "питч": "pitch", "pitch": "pitch",
     "скорость": "speed", "speed": "speed", "быстрее": "speed_up",
-    "стата": "stats", "stats": "stats", "статистика": "stats", "аналитика": "stats",
-    "аккорды": "chords", "chords": "chords", "прогрессия": "chords",
-    "экспорт": "export", "export": "export", "скачать": "export", "mp3": "export",
+    "стата": "stats", "stats": "stats",
+    "аккорды": "chords", "chords": "chords",
+    "экспорт": "export", "export": "export", "скачать": "export",
     "сайдчейн": "sidechain", "sidechain": "sidechain",
     "винил": "vinyl", "vinyl": "vinyl",
-    "гейм": "game_export", "game_export": "game_export", "godot": "game_export", "unity": "game_export",
+    "гейм": "game_export", "game_export": "game_export",
     "теги": "tags", "tags": "tags",
     "фингерпринт": "fingerprint", "fingerprint": "fingerprint",
     "темпотап": "tempo_tap", "tempo_tap": "tempo_tap",
+    "эквалайзер": "graphic_eq", "graphic_eq": "graphic_eq",
+    "автоматизация": "volume_automation", "volume_automation": "volume_automation",
+    "lufs": "lufs_meter", "lufs_meter": "lufs_meter",
+    "пакетный": "batch_export", "batch_export": "batch_export",
+    "голос": "tts", "tts": "tts", "речь": "tts", "озвучь": "tts",
+    "микс": "tts_mix", "tts_mix": "tts_mix",
 }
 
 CHORD_PROGRESSIONS = [
@@ -195,7 +240,7 @@ LANG_UI = {
         "generate_first": "Сначала сгенерируй трек", "undo": "Отмена", "redo": "Повтор",
         "tracks": "треков", "all": "Все",
         "download_wav": "⬇️ WAV", "download_mp3": "⬇️ MP3", "download_ogg": "⬇️ OGG",
-        "game_ready": "🎮 Game Ready (Godot/Unity)",
+        "game_ready": "🎮 Game Ready",
         "bpm_field": "BPM", "key_field": "Key",
         "promo_code": "Промокод", "apply_code": "Активировать",
         "code_active": "✅ PRO активен", "code_inactive": "⚠️ FREE режим",
@@ -211,6 +256,27 @@ LANG_UI = {
         "bpm_detected": "BPM определён",
         "tags_generated": "Теги сгенерированы",
         "fingerprint_copied": "Fingerprint скопирован",
+        "graphic_eq": "🎚️ Graphic EQ",
+        "volume_automation": "📈 Volume Auto",
+        "lufs_meter": "📏 LUFS Meter",
+        "batch_export": "📦 Batch Export",
+        "tts_section": "🗣️ TTS VOICE",
+        "tts_text_placeholder": "Введи текст для озвучки...",
+        "tts_generate": "🎙️ Озвучить",
+        "tts_mix": "🎛️ Микс с треком",
+        "tts_save": "⬇️ WAV",
+        "tts_voice": "Голос:",
+        "tts_speed": "Скорость:",
+        "tts_volume": "🔊 Громкость голоса:",
+        "tts_generating": "Генерирую голос...",
+        "tts_ready": "✅ Голос готов",
+        "tts_mixed": "✅ Голос смешан с треком",
+        "tts_saved": "Голос сохранён",
+        "tts_error": "Ошибка TTS",
+        "tts_no_text": "Введи текст",
+        "tts_no_track": "Сначала сгенерируй трек",
+        "tts_no_voice": "Сначала озвучь текст",
+        "auto_fade": "🌊 Auto Fade",
     },
     "en": {
         "generate": "⚡ Generate (Ctrl+G)", "export": "📤 Export (Ctrl+E)",
@@ -233,7 +299,7 @@ LANG_UI = {
         "generate_first": "Generate a track first", "undo": "Undo", "redo": "Redo",
         "tracks": "tracks", "all": "All",
         "download_wav": "⬇️ WAV", "download_mp3": "⬇️ MP3", "download_ogg": "⬇️ OGG",
-        "game_ready": "🎮 Game Ready (Godot/Unity)",
+        "game_ready": "🎮 Game Ready",
         "bpm_field": "BPM", "key_field": "Key",
         "promo_code": "Promo code", "apply_code": "Activate",
         "code_active": "✅ PRO active", "code_inactive": "⚠️ FREE mode",
@@ -249,6 +315,27 @@ LANG_UI = {
         "bpm_detected": "BPM detected",
         "tags_generated": "Tags generated",
         "fingerprint_copied": "Fingerprint copied",
+        "graphic_eq": "🎚️ Graphic EQ",
+        "volume_automation": "📈 Volume Auto",
+        "lufs_meter": "📏 LUFS Meter",
+        "batch_export": "📦 Batch Export",
+        "tts_section": "🗣️ TTS VOICE",
+        "tts_text_placeholder": "Enter text to speak...",
+        "tts_generate": "🎙️ Generate Voice",
+        "tts_mix": "🎛️ Mix with Track",
+        "tts_save": "⬇️ WAV",
+        "tts_voice": "Voice:",
+        "tts_speed": "Speed:",
+        "tts_volume": "🔊 Voice Volume:",
+        "tts_generating": "Generating voice...",
+        "tts_ready": "✅ Voice ready",
+        "tts_mixed": "✅ Voice mixed with track",
+        "tts_saved": "Voice saved",
+        "tts_error": "TTS error",
+        "tts_no_text": "Enter text",
+        "tts_no_track": "Generate a track first",
+        "tts_no_voice": "Generate voice first",
+        "auto_fade": "🌊 Auto Fade",
     }
 }
 
@@ -256,7 +343,6 @@ def tr(key):
     return LANG_UI[CURRENT_LANG].get(key, key)
 
 
-# ===== DATABASE =====
 class Database:
     def __init__(self, db_path="aegis_audio.db"):
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
@@ -270,21 +356,27 @@ class Database:
             dynamic_range REAL, license_type TEXT, licensee TEXT, file_hash TEXT,
             file_path TEXT, favorite INTEGER DEFAULT 0, seed INTEGER,
             temperature REAL, guidance_scale REAL, loop_mode INTEGER DEFAULT 0,
-            audio_preview TEXT, tags TEXT, fingerprint TEXT)''')
+            audio_preview TEXT, tags TEXT, fingerprint TEXT, lufs REAL)''')
+        self.cursor.execute('''CREATE TABLE IF NOT EXISTS effect_presets (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE,
+            effects TEXT, created_at TEXT)''')
+        self.cursor.execute('''CREATE TABLE IF NOT EXISTS effect_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT, track_id INTEGER,
+            effect_name TEXT, timestamp TEXT, FOREIGN KEY(track_id) REFERENCES tracks(id))''')
         self.conn.commit()
 
     def add_track(self, **kw):
         self.cursor.execute('''INSERT INTO tracks (timestamp, prompt, duration, bpm, key, rms, peak,
             dynamic_range, license_type, licensee, file_hash, file_path, favorite,
-            seed, temperature, guidance_scale, loop_mode, audio_preview, tags, fingerprint)
-            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (
+            seed, temperature, guidance_scale, loop_mode, audio_preview, tags, fingerprint, lufs)
+            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)''', (
             kw.get('timestamp', datetime.now().isoformat()), kw.get('prompt', ''),
             kw.get('duration', 0), kw.get('bpm'), kw.get('key'), kw.get('rms'),
             kw.get('peak'), kw.get('dynamic_range'), kw.get('license_type', 'Personal'),
             kw.get('licensee', 'User'), kw.get('file_hash', ''), kw.get('file_path', ''),
             kw.get('favorite', 0), kw.get('seed'), kw.get('temperature', 1.0),
             kw.get('guidance_scale', 3.0), kw.get('loop_mode', 0), kw.get('audio_preview', ''),
-            kw.get('tags', ''), kw.get('fingerprint', '')))
+            kw.get('tags', ''), kw.get('fingerprint', ''), kw.get('lufs', -14.0)))
         self.conn.commit()
         return self.cursor.lastrowid
 
@@ -292,15 +384,104 @@ class Database:
         self.cursor.execute("UPDATE tracks SET favorite = NOT favorite WHERE id = ?", (track_id,))
         self.conn.commit()
 
+    def save_effect_preset(self, name, effects):
+        self.cursor.execute('INSERT OR REPLACE INTO effect_presets (name, effects, created_at) VALUES (?,?,?)',
+            (name, json.dumps(effects), datetime.now().isoformat()))
+        self.conn.commit()
+
+    def get_effect_presets(self):
+        self.cursor.execute("SELECT * FROM effect_presets ORDER BY created_at DESC")
+        return self.cursor.fetchall()
+
+    def load_effect_preset(self, name):
+        self.cursor.execute("SELECT effects FROM effect_presets WHERE name = ?", (name,))
+        row = self.cursor.fetchone()
+        return json.loads(row[0]) if row else None
+
+    def delete_effect_preset(self, name):
+        self.cursor.execute("DELETE FROM effect_presets WHERE name = ?", (name,))
+        self.conn.commit()
+
+    def add_effect_history(self, track_id, effect_name):
+        self.cursor.execute('INSERT INTO effect_history (track_id, effect_name, timestamp) VALUES (?,?,?)',
+            (track_id, effect_name, datetime.now().isoformat()))
+        self.conn.commit()
+
+    def get_effect_history(self, track_id):
+        self.cursor.execute("SELECT effect_name, timestamp FROM effect_history WHERE track_id = ? ORDER BY id DESC", (track_id,))
+        return self.cursor.fetchall()
+
     def get_stats(self):
         self.cursor.execute("SELECT COUNT(*) FROM tracks")
         total = self.cursor.fetchone()[0]
         self.cursor.execute("SELECT COUNT(*) FROM tracks WHERE favorite = 1")
         favs = self.cursor.fetchone()[0]
-        return {"total": total, "favorites": favs}
+        self.cursor.execute("SELECT AVG(lufs) FROM tracks WHERE lufs != -14.0")
+        avg_lufs = self.cursor.fetchone()[0] or -14.0
+        return {"total": total, "favorites": favs, "avg_lufs": round(avg_lufs, 1)}
 
 
-# ===== MUSIC GENERATOR =====
+class TTSModule:
+    """Синтез речи через edge-tts (Microsoft Azure)"""
+    
+    def __init__(self, status_callback=None):
+        self.status = status_callback or (lambda x: None)
+    
+    def generate_voice(self, text, voice_key="ru_female_1", rate="+0%", volume="+0%"):
+        """Генерирует голос из текста. Возвращает (audio_np, sample_rate)"""
+        if not HAS_EDGE_TTS:
+            raise RuntimeError("edge-tts не установлен. Выполни: pip install edge-tts")
+        
+        voice_name = TTS_VOICES.get(voice_key, "ru-RU-SvetlanaNeural")
+        
+        async def _generate():
+            communicate = edge_tts.Communicate(text, voice_name, rate=rate, volume=volume)
+            audio_chunks = []
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    audio_chunks.append(chunk["data"])
+            return b"".join(audio_chunks)
+        
+        self.status(tr("tts_generating"))
+        audio_bytes = asyncio.run(_generate())
+        
+        # Конвертируем MP3 в numpy
+        audio_segment = AudioSegment.from_mp3(io.BytesIO(audio_bytes))
+        audio_np = np.array(audio_segment.get_array_of_samples(), dtype=np.float32) / 32768.0
+        sample_rate = audio_segment.frame_rate
+        
+        if audio_segment.channels == 2:
+            audio_np = audio_np.reshape(-1, 2).mean(axis=1)
+        
+        self.status(tr("tts_ready"))
+        return audio_np, sample_rate
+    
+    def mix_with_track(self, voice_audio, voice_sr, music_audio, music_sr, voice_volume=0.7):
+        """Микширует голос с музыкой"""
+        if voice_sr != music_sr:
+            voice_audio = resample(voice_audio, int(len(voice_audio) * music_sr / voice_sr))
+        
+        result_len = max(len(voice_audio), len(music_audio))
+        music = np.zeros(result_len)
+        voice = np.zeros(result_len)
+        music[:len(music_audio)] = music_audio
+        voice[:len(voice_audio)] = voice_audio
+        
+        result = music * (1 - voice_volume * 0.3) + voice * voice_volume
+        peak = np.max(np.abs(result))
+        if peak > 0:
+            result = result / peak * 0.95
+        return result
+    
+    def save_voice_wav(self, audio, sr, filename=None):
+        if not filename:
+            filename = f"voice_{datetime.now().strftime('%Y%m%d_%H%M%S')}.wav"
+        sf.write(filename, audio, sr)
+        return filename
+
+
+import io
+
 class MusicLicenseGenerator:
     def __init__(self, status_callback=None, progress_callback=None):
         self.status = status_callback or (lambda x: None)
@@ -399,7 +580,7 @@ class MusicLicenseGenerator:
         filename = f"track_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp3"
         tags = {}
         if metadata:
-            for k in ['artist', 'title', 'genre', 'bpm']:
+            for k in ['artist', 'title', 'genre', 'bpm', 'album', 'year']:
                 if metadata.get(k):
                     tags[k] = str(metadata[k])
         audio_segment.export(filename, format="mp3", bitrate=bitrate, tags=tags if tags else None)
@@ -492,29 +673,31 @@ class MusicLicenseGenerator:
                 "dynamic_range_db": round(dynamic_range, 2), "samples": len(audio), "sample_rate": sr}
 
     @staticmethod
+    def calculate_lufs(audio, sr=SAMPLE_RATE):
+        rms = np.sqrt(np.mean(audio ** 2))
+        if rms == 0:
+            return -70.0
+        lufs = 20 * np.log10(rms) - 0.691
+        return round(lufs, 1)
+
+    @staticmethod
     def detect_energy(audio):
-        """Определяет энергию трека (0-100)"""
         rms = np.sqrt(np.mean(audio ** 2))
         energy = min(100, int(rms * 200))
         return energy
 
     @staticmethod
     def detect_mood(audio):
-        """Определяет настроение на основе спектра"""
         spectrum = np.abs(np.fft.rfft(audio))
         freqs = np.fft.rfftfreq(len(audio), 1.0 / SAMPLE_RATE)
-        
         low_energy = np.mean(spectrum[(freqs >= 20) & (freqs < 250)]) if np.any((freqs >= 20) & (freqs < 250)) else 0
         mid_energy = np.mean(spectrum[(freqs >= 250) & (freqs < 2000)]) if np.any((freqs >= 250) & (freqs < 2000)) else 0
         high_energy = np.mean(spectrum[(freqs >= 2000) & (freqs < 8000)]) if np.any((freqs >= 2000) & (freqs < 8000)) else 0
-        
         total = low_energy + mid_energy + high_energy
         if total == 0:
             return "neutral"
-        
         low_ratio = low_energy / total
         high_ratio = high_energy / total
-        
         if low_ratio > 0.5:
             return "dark"
         elif high_ratio > 0.4:
@@ -524,10 +707,8 @@ class MusicLicenseGenerator:
 
     @staticmethod
     def detect_genre(audio, bpm):
-        """Определяет жанр на основе BPM и спектра"""
         if bpm is None:
             return "unknown"
-        
         if bpm < 70:
             return "ambient"
         elif bpm < 90:
@@ -543,25 +724,14 @@ class MusicLicenseGenerator:
 
     @staticmethod
     def generate_tags(audio, bpm):
-        """Генерирует теги для трека"""
         energy = MusicLicenseGenerator.detect_energy(audio)
         mood = MusicLicenseGenerator.detect_mood(audio)
         genre = MusicLicenseGenerator.detect_genre(audio, bpm)
-        
-        tags = {
-            "genre": genre,
-            "mood": mood,
-            "energy": energy,
-            "bpm": bpm or "unknown"
-        }
-        return tags
+        return {"genre": genre, "mood": mood, "energy": energy, "bpm": bpm or "unknown"}
 
     @staticmethod
     def generate_fingerprint(audio):
-        """Генерирует уникальный отпечаток трека"""
-        # Берём первые 10 секунд
         sample = audio[:SAMPLE_RATE * 10]
-        # Вычисляем хеш
         hash_obj = hashlib.sha256(sample.tobytes())
         return hash_obj.hexdigest()[:16]
 
@@ -623,6 +793,17 @@ class MusicLicenseGenerator:
         return audio
 
     @staticmethod
+    def apply_normalize_lufs(audio, target_lufs=-14.0):
+        current_lufs = MusicLicenseGenerator.calculate_lufs(audio)
+        gain_db = target_lufs - current_lufs
+        gain_linear = 10 ** (gain_db / 20)
+        result = audio * gain_linear
+        peak = np.max(np.abs(result))
+        if peak > 1.0:
+            result = result / peak
+        return result
+
+    @staticmethod
     def apply_fade(audio, fade_in_sec=0, fade_out_sec=0):
         result = audio.copy()
         if fade_in_sec > 0:
@@ -633,6 +814,47 @@ class MusicLicenseGenerator:
             fade_samples = int(fade_out_sec * SAMPLE_RATE)
             if fade_samples < len(result):
                 result[-fade_samples:] *= np.linspace(1, 0, fade_samples)
+        return result
+
+    @staticmethod
+    def apply_volume_automation(audio, automation_points):
+        if not automation_points:
+            return audio
+        result = audio.copy()
+        total_samples = len(audio)
+        for i in range(len(automation_points) - 1):
+            start_sample = int(automation_points[i][0] * total_samples)
+            end_sample = int(automation_points[i+1][0] * total_samples)
+            start_vol = automation_points[i][1]
+            end_vol = automation_points[i+1][1]
+            if end_sample > start_sample:
+                envelope = np.linspace(start_vol, end_vol, end_sample - start_sample)
+                result[start_sample:end_sample] *= envelope
+        return result
+
+    @staticmethod
+    def apply_graphic_eq(audio, gains_db):
+        if len(gains_db) != 10:
+            return audio
+        result = audio.copy()
+        nyq = SAMPLE_RATE / 2
+        freqs = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+        for i, (freq, gain) in enumerate(zip(freqs, gains_db)):
+            if gain != 0:
+                if i == 0:
+                    b, a = butter(2, freq / nyq, btype='low')
+                elif i == len(freqs) - 1:
+                    b, a = butter(2, freq / nyq, btype='high')
+                else:
+                    low_freq = freqs[i-1] if i > 0 else freq / 2
+                    high_freq = freqs[i+1] if i < len(freqs) - 1 else freq * 2
+                    b, a = butter(2, [low_freq / nyq, high_freq / nyq], btype='band')
+                band = lfilter(b, a, result)
+                gain_linear = 10 ** (gain / 20)
+                result = result + band * (gain_linear - 1)
+        peak = np.max(np.abs(result))
+        if peak > 1.0:
+            result = result / peak
         return result
 
     @staticmethod
@@ -795,7 +1017,7 @@ class MusicLicenseGenerator:
 
     @staticmethod
     def generate_license_pdf(audio_filename, file_hash, user_name, license_type="Commercial",
-                              bpm=None, key=None, analytics=None):
+                              bpm=None, key=None, analytics=None, lufs=None):
         pdf = FPDF()
         pdf.set_auto_page_break(auto=True, margin=15)
         font_path = MusicLicenseGenerator._get_unicode_font()
@@ -814,7 +1036,6 @@ class MusicLicenseGenerator:
             else:
                 pdf.set_font("Arial", style, size)
 
-        # Страница 1: EN + QR
         pdf.add_page()
         set_font("B", 22)
         pdf.cell(0, 14, txt="AEGIS AUDIO PRO", ln=True, align="C")
@@ -847,6 +1068,9 @@ class MusicLicenseGenerator:
             if analytics:
                 pdf.cell(0, 6, txt=f"Duration: {analytics['duration']}s", ln=True)
                 pdf.set_x(75)
+            if lufs is not None:
+                pdf.cell(0, 6, txt=f"LUFS: {lufs}", ln=True)
+                pdf.set_x(75)
             pdf.cell(0, 6, txt=f"License Type: {license_type}", ln=True)
             pdf.set_x(75)
             pdf.cell(0, 6, txt=f"SHA-256: {file_hash[:32]}...", ln=True)
@@ -864,6 +1088,8 @@ class MusicLicenseGenerator:
                 pdf.cell(0, 6, txt=f"Key: {key}", ln=True)
             if analytics:
                 pdf.cell(0, 6, txt=f"Duration: {analytics['duration']}s", ln=True)
+            if lufs is not None:
+                pdf.cell(0, 6, txt=f"LUFS: {lufs}", ln=True)
             pdf.cell(0, 6, txt=f"License Type: {license_type}", ln=True)
             pdf.cell(0, 6, txt=f"SHA-256: {file_hash[:32]}...", ln=True)
 
@@ -888,7 +1114,6 @@ class MusicLicenseGenerator:
         set_font("B", 10)
         pdf.cell(0, 8, txt="Issued by: Aegis Audio Pro", ln=True)
 
-        # Страница 2: DE
         pdf.add_page()
         set_font("B", 22)
         pdf.cell(0, 14, txt="AEGIS AUDIO PRO", ln=True, align="C")
@@ -919,7 +1144,6 @@ class MusicLicenseGenerator:
         set_font("B", 10)
         pdf.cell(0, 8, txt="Ausgestellt von: Aegis Audio Pro", ln=True)
 
-        # Страница 3: FR
         pdf.add_page()
         set_font("B", 22)
         pdf.cell(0, 14, txt="AEGIS AUDIO PRO", ln=True, align="C")
@@ -950,7 +1174,6 @@ class MusicLicenseGenerator:
         set_font("B", 10)
         pdf.cell(0, 8, txt="Émis par : Aegis Audio Pro", ln=True)
 
-        # Страница 4: RU
         pdf.add_page()
         set_font("B", 22)
         pdf.cell(0, 14, txt="AEGIS AUDIO PRO", ln=True, align="C")
@@ -1007,9 +1230,7 @@ class MusicLicenseGenerator:
     def create_game_ready_package(audio_filename, zip_filename, prompt, bpm, key):
         game_dir = f"GameReady_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
         os.makedirs(game_dir, exist_ok=True)
-
         shutil.copy(audio_filename, os.path.join(game_dir, os.path.basename(audio_filename)))
-
         guid = hashlib.md5(audio_filename.encode()).hexdigest()[:32]
         meta_content = (
             "fileFormatVersion: 2\n"
@@ -1037,7 +1258,6 @@ class MusicLicenseGenerator:
         )
         with open(os.path.join(game_dir, os.path.basename(audio_filename) + ".meta"), 'w') as f:
             f.write(meta_content)
-
         godot_import = (
             "[remap]\n\n"
             'importer="wav"\n'
@@ -1049,7 +1269,6 @@ class MusicLicenseGenerator:
         )
         with open(os.path.join(game_dir, os.path.basename(audio_filename) + ".import"), 'w') as f:
             f.write(godot_import)
-
         readme = (
             "# Game Ready Audio Package\n\n"
             "Generated by Aegis Audio Pro\n"
@@ -1071,14 +1290,11 @@ class MusicLicenseGenerator:
         )
         with open(os.path.join(game_dir, "README.md"), 'w') as f:
             f.write(readme)
-
         if os.path.exists(zip_filename):
             shutil.copy(zip_filename, os.path.join(game_dir, "license_package.zip"))
-
         return game_dir
 
 
-# ===== AI ASSISTANT (Toplevel окно) =====
 class AIAssistantWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
@@ -1094,21 +1310,15 @@ class AIAssistantWindow(ctk.CTkToplevel):
     def _build(self):
         for w in self.winfo_children():
             w.destroy()
-        
-        # Заголовок
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=20, pady=(16, 12))
         ctk.CTkLabel(header, text="🤖 AI Assistant", font=("Segoe UI Variable Display", 18, "bold"), text_color=T["text_primary"]).pack(side="left")
         ctk.CTkButton(header, text="✕", width=32, height=32, corner_radius=16, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 14), command=self.destroy).pack(side="right")
-
-        # Чат
         chat_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         chat_frame.pack(fill="both", expand=True, padx=20, pady=(0, 12))
         self.chat_display = ctk.CTkTextbox(chat_frame, corner_radius=12, font=("Segoe UI", 12), wrap="word", fg_color=T["card_hover"], text_color=T["text_primary"], border_width=0)
         self.chat_display.pack(fill="both", expand=True, padx=12, pady=12)
-        self.chat_display.insert("1.0", "Привет! Я AI-ассистент Aegis Audio.\n\nКоманды (рус/eng):\n• 'обрежь до 20 секунд'\n• 'добавь фейд ин'\n• 'сделай громче на 50%'\n• 'луп' / 'loop'\n• 'реверс' / 'reverse'\n• 'реверб' / 'reverb'\n• 'бас' / 'bass boost'\n• 'питч +2' / 'pitch +2'\n• 'мастер' / 'master'\n• 'сайдчейн' / 'sidechain'\n• 'винил' / 'vinyl'\n• 'экв низ +3' / 'eq low +3'\n• 'стата' / 'stats'\n• 'аккорды' / 'chords'\n• 'стемы' / 'stems'\n• 'теги' / 'tags'\n• 'фингерпринт' / 'fingerprint'\n")
-
-        # Ввод
+        self.chat_display.insert("1.0", "Привет! Я AI-ассистент Aegis Audio.\n\nКоманды (рус/eng):\n• 'обрежь до 20 секунд'\n• 'добавь фейд ин'\n• 'сделай громче на 50%'\n• 'луп' / 'loop'\n• 'реверс' / 'reverse'\n• 'реверб' / 'reverb'\n• 'бас' / 'bass boost'\n• 'питч +2' / 'pitch +2'\n• 'мастер' / 'master'\n• 'сайдчейн' / 'sidechain'\n• 'винил' / 'vinyl'\n• 'экв низ +3' / 'eq low +3'\n• 'стата' / 'stats'\n• 'аккорды' / 'chords'\n• 'стемы' / 'stems'\n• 'теги' / 'tags'\n• 'фингерпринт' / 'fingerprint'\n• 'голос: текст' / 'tts: text'\n")
         input_frame = ctk.CTkFrame(self, fg_color="transparent")
         input_frame.pack(fill="x", padx=20, pady=(0, 16))
         self.chat_input = ctk.CTkEntry(input_frame, placeholder_text="Введи команду...", fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=12, text_color=T["text_primary"], height=40)
@@ -1136,9 +1346,17 @@ class AIAssistantWindow(ctk.CTkToplevel):
 
     def _handle_command(self, command):
         if not self.app.current_audio:
-            return "Сначала сгенерируй трек."
+            if "tts" not in command:
+                return "Сначала сгенерируй трек."
         try:
-            if "trim" in command:
+            if "tts" in command or "голос" in command:
+                text = command.replace("tts", "").replace("голос", "").strip()
+                if text:
+                    self.app.tts_text.delete("1.0", "end")
+                    self.app.tts_text.insert("1.0", text)
+                    return f"✅ Текст вставлен в TTS-панель. Нажми 'Озвучить'."
+                return "Используй: 'голос: текст для озвучки'"
+            elif "trim" in command:
                 match = re.search(r'(\d+)', command)
                 if match:
                     seconds = int(match.group(1))
@@ -1214,6 +1432,11 @@ class AIAssistantWindow(ctk.CTkToplevel):
             elif "normalize" in command:
                 self.app.current_audio = MusicLicenseGenerator.apply_normalize(self.app.current_audio)
                 return "✅ Нормализация"
+            elif "lufs" in command:
+                lufs = MusicLicenseGenerator.calculate_lufs(self.app.current_audio)
+                return f"📏 LUFS: {lufs} dB (стандарт стриминга: -14 LUFS)"
+            elif "graphic_eq" in command or "эквалайзер" in command:
+                return "🎚️ Используй кнопку 'Graphic EQ' в панели эффектов"
             elif "harmon" in command:
                 self.app.current_audio = MusicLicenseGenerator.apply_harmonizer(self.app.current_audio)
                 return "✅ Гармонизатор"
@@ -1230,7 +1453,8 @@ class AIAssistantWindow(ctk.CTkToplevel):
                 return "✅ Fingerprint скопирован"
             elif "stats" in command:
                 analytics = MusicLicenseGenerator.get_audio_analytics(self.app.current_audio)
-                return f"📊 Длит: {analytics['duration']}с | RMS: {analytics['rms']} | Пик: {analytics['peak']} | DR: {analytics['dynamic_range_db']}dB"
+                lufs = MusicLicenseGenerator.calculate_lufs(self.app.current_audio)
+                return f"📊 Длит: {analytics['duration']}с | RMS: {analytics['rms']} | Пик: {analytics['peak']} | DR: {analytics['dynamic_range_db']}dB | LUFS: {lufs}"
             elif "chord" in command:
                 text = "🎵 Прогрессии:\n"
                 for name, roman, notes in CHORD_PROGRESSIONS:
@@ -1241,12 +1465,11 @@ class AIAssistantWindow(ctk.CTkToplevel):
                     return "🎵 MP3 доступен. Кнопки скачивания под генерацией."
                 return "⚠️ MP3 — PRO функция. Введи промокод в настройках."
             else:
-                return "Не понял. Попробуй: 'обрежь до 20с', 'реверб', 'сайдчейн', 'винил', 'мастер', 'стата', 'теги'"
+                return "Не понял. Попробуй: 'обрежь до 20с', 'реверб', 'сайдчейн', 'винил', 'мастер', 'стата', 'теги', 'голос: текст'"
         except Exception as e:
             return f"❌ Ошибка: {e}"
 
 
-# ===== SETTINGS =====
 class SettingsWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
@@ -1263,7 +1486,6 @@ class SettingsWindow(ctk.CTkToplevel):
         for w in self.winfo_children():
             w.destroy()
         ctk.CTkLabel(self, text="⚙️ Settings", font=("Segoe UI Variable Display", 24, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
-
         lang_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         lang_frame.pack(fill="x", padx=20, pady=6)
         ctk.CTkLabel(lang_frame, text="🌐 Language", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
@@ -1271,7 +1493,6 @@ class SettingsWindow(ctk.CTkToplevel):
         lang_btns.pack(fill="x", padx=15, pady=(0, 12))
         for lang_code, lang_name, flag in [("ru", "Русский", "🇷🇺"), ("en", "English", "🇬🇧")]:
             ctk.CTkButton(lang_btns, text=f"{flag} {lang_name}", width=160, height=36, corner_radius=8, fg_color=T["accent"] if CURRENT_LANG == lang_code else T["card"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12), command=lambda l=lang_code: self._set_lang(l)).pack(side="left", padx=5, expand=True)
-
         theme_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         theme_frame.pack(fill="x", padx=20, pady=6)
         ctk.CTkLabel(theme_frame, text="🎨 Theme", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
@@ -1279,7 +1500,6 @@ class SettingsWindow(ctk.CTkToplevel):
         theme_btns.pack(fill="x", padx=15, pady=(0, 12))
         for theme_name in ["dark", "light", "midnight"]:
             ctk.CTkButton(theme_btns, text=theme_name.capitalize(), width=110, height=36, corner_radius=8, fg_color=T["accent"] if CURRENT_THEME == theme_name else T["card"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12), command=lambda t=theme_name: self._set_theme(t)).pack(side="left", padx=5, expand=True)
-
         promo_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         promo_frame.pack(fill="x", padx=20, pady=6)
         ctk.CTkLabel(promo_frame, text="🎟️ Promo Code", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
@@ -1288,25 +1508,21 @@ class SettingsWindow(ctk.CTkToplevel):
         self.promo_entry = ctk.CTkEntry(promo_row, placeholder_text="BETA2026", fg_color=T["card"], border_color=T["border"], border_width=1, corner_radius=8, height=36)
         self.promo_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
         ctk.CTkButton(promo_row, text=tr("apply_code"), width=110, height=36, corner_radius=8, fg_color=T["success"], hover_color="#2BA84A", text_color="#FFFFFF", font=("Segoe UI", 12, "bold"), command=self._apply_promo).pack(side="right")
-
         lic_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         lic_frame.pack(fill="x", padx=20, pady=6)
         ctk.CTkLabel(lic_frame, text="🔐 License Status", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
         status_text = tr("code_active") if LICENSE_MODE == "PRO" else tr("code_inactive")
         status_color = T["success"] if LICENSE_MODE == "PRO" else T["warning"]
         ctk.CTkLabel(lic_frame, text=status_text, font=("Segoe UI", 14, "bold"), text_color=status_color).pack(anchor="w", padx=15, pady=(0, 12))
-
         stats = self.app.db.get_stats()
         stats_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         stats_frame.pack(fill="x", padx=20, pady=6)
         ctk.CTkLabel(stats_frame, text="📊 Statistics", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
-        ctk.CTkLabel(stats_frame, text=f"Total: {stats['total']} | Favorites: {stats['favorites']}", font=("Segoe UI", 12), text_color=T["text_secondary"]).pack(anchor="w", padx=15, pady=(0, 12))
-
+        ctk.CTkLabel(stats_frame, text=f"Total: {stats['total']} | Favorites: {stats['favorites']}\nAvg LUFS: {stats['avg_lufs']} dB", font=("Segoe UI", 12), text_color=T["text_secondary"]).pack(anchor="w", padx=15, pady=(0, 12))
         about_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         about_frame.pack(fill="x", padx=20, pady=6)
         ctk.CTkLabel(about_frame, text="ℹ️ About", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
-        ctk.CTkLabel(about_frame, text="Aegis Audio Pro v2.0\nMultilingual licensing (EN/DE/FR/RU)\nQR verification | Game Ready export", font=("Segoe UI", 11), text_color=T["text_secondary"], justify="left").pack(anchor="w", padx=15, pady=(0, 12))
-
+        ctk.CTkLabel(about_frame, text="Aegis Audio Pro v3.1\nMultilingual licensing (EN/DE/FR/RU)\nQR verification | Game Ready export\nLUFS meter | Graphic EQ | TTS Voice", font=("Segoe UI", 11), text_color=T["text_secondary"], justify="left").pack(anchor="w", padx=15, pady=(0, 12))
         ctk.CTkButton(self, text="Close", height=44, corner_radius=12, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 14, "bold"), command=self.destroy).pack(pady=16)
 
     def _set_lang(self, lang):
@@ -1335,7 +1551,6 @@ class SettingsWindow(ctk.CTkToplevel):
             self.app.set_status(tr("code_fail"))
 
 
-# ===== SHORTCUTS HELP =====
 class ShortcutsWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
@@ -1352,7 +1567,6 @@ class ShortcutsWindow(ctk.CTkToplevel):
         for w in self.winfo_children():
             w.destroy()
         ctk.CTkLabel(self, text="⌨️ Keyboard Shortcuts", font=("Segoe UI Variable Display", 20, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
-        
         shortcuts = [
             ("Ctrl+G", "Generate track"),
             ("Ctrl+S", "Save project"),
@@ -1362,18 +1576,145 @@ class ShortcutsWindow(ctk.CTkToplevel):
             ("Space", "Play/Stop"),
             ("F1", "This help"),
             ("F11", "Fullscreen"),
+            ("1-9", "Apply effects (Reverb, Delay, etc.)"),
         ]
-        
         for key, desc in shortcuts:
             row = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=8)
             row.pack(fill="x", padx=20, pady=4)
             ctk.CTkLabel(row, text=key, font=("Consolas", 12, "bold"), text_color=T["accent"], width=100).pack(side="left", padx=10, pady=8)
             ctk.CTkLabel(row, text=desc, font=("Segoe UI", 12), text_color=T["text_primary"]).pack(side="left", padx=10, pady=8)
-        
         ctk.CTkButton(self, text="Close", height=40, corner_radius=10, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 13, "bold"), command=self.destroy).pack(pady=20)
 
 
-# ===== MAIN APP =====
+class GraphicEQWindow(ctk.CTkToplevel):
+    def __init__(self, app):
+        super().__init__(app)
+        self.app = app
+        self.title("10-Band Graphic EQ")
+        self.geometry("500x400")
+        self.configure(fg_color=T["card"])
+        self.resizable(False, False)
+        self.attributes("-topmost", True)
+        self.transient(app)
+        self.gains = [0.0] * 10
+        self._build()
+
+    def _build(self):
+        for w in self.winfo_children():
+            w.destroy()
+        ctk.CTkLabel(self, text="🎚️ 10-Band Graphic EQ", font=("Segoe UI Variable Display", 20, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
+        freqs = ["31Hz", "62Hz", "125Hz", "250Hz", "500Hz", "1kHz", "2kHz", "4kHz", "8kHz", "16kHz"]
+        self.sliders = []
+        for i, freq in enumerate(freqs):
+            row = ctk.CTkFrame(self, fg_color="transparent")
+            row.pack(fill="x", padx=20, pady=4)
+            ctk.CTkLabel(row, text=freq, font=("Segoe UI", 11), text_color=T["text_secondary"], width=60).pack(side="left")
+            slider = ctk.CTkSlider(row, from_=-12, to=12, width=300, command=lambda v, idx=i: self._update_gain(idx, v))
+            slider.set(0)
+            slider.pack(side="left", padx=10)
+            self.sliders.append(slider)
+            label = ctk.CTkLabel(row, text="0 dB", font=("Segoe UI", 11, "bold"), text_color=T["accent"], width=50)
+            label.pack(side="left")
+            setattr(self, f"gain_label_{i}", label)
+        btn_frame = ctk.CTkFrame(self, fg_color="transparent")
+        btn_frame.pack(fill="x", padx=20, pady=16)
+        ctk.CTkButton(btn_frame, text="Apply", width=120, height=36, corner_radius=8, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", command=self._apply).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(btn_frame, text="Reset", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._reset).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(btn_frame, text="Close", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self.destroy).pack(side="right")
+
+    def _update_gain(self, idx, value):
+        self.gains[idx] = float(value)
+        label = getattr(self, f"gain_label_{idx}")
+        label.configure(text=f"{float(value):+.1f} dB")
+
+    def _apply(self):
+        if not self.app.current_audio:
+            return
+        self.app._save_undo_state()
+        self.app.current_audio = MusicLicenseGenerator.apply_graphic_eq(np.squeeze(self.app.current_audio), self.gains)
+        self.app._draw_waveform(self.app.current_audio)
+        self.app.set_status("Graphic EQ applied")
+        if self.app.current_track_id:
+            self.app.db.add_effect_history(self.app.current_track_id, "Graphic EQ")
+
+    def _reset(self):
+        for i, slider in enumerate(self.sliders):
+            slider.set(0)
+            self.gains[i] = 0.0
+            label = getattr(self, f"gain_label_{i}")
+            label.configure(text="0 dB")
+
+
+class VolumeAutomationWindow(ctk.CTkToplevel):
+    def __init__(self, app):
+        super().__init__(app)
+        self.app = app
+        self.title("Volume Automation")
+        self.geometry("600x400")
+        self.configure(fg_color=T["card"])
+        self.resizable(False, False)
+        self.attributes("-topmost", True)
+        self.transient(app)
+        self.automation_points = [(0.0, 1.0), (1.0, 1.0)]
+        self._build()
+
+    def _build(self):
+        for w in self.winfo_children():
+            w.destroy()
+        ctk.CTkLabel(self, text="📈 Volume Automation Editor", font=("Segoe UI Variable Display", 20, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
+        ctk.CTkLabel(self, text="Click to add points. Right-click to delete.", font=("Segoe UI", 11), text_color=T["text_dim"]).pack(pady=(0, 10))
+        self.canvas = ctk.CTkCanvas(self, width=560, height=200, bg=T["card_hover"], highlightthickness=0)
+        self.canvas.pack(padx=20, pady=10)
+        self.canvas.bind("<Button-1>", self._add_point)
+        self.canvas.bind("<Button-3>", self._delete_point)
+        self._draw_automation()
+        btn_frame = ctk.CTkFrame(self, fg_color="transparent")
+        btn_frame.pack(fill="x", padx=20, pady=16)
+        ctk.CTkButton(btn_frame, text="Apply", width=120, height=36, corner_radius=8, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", command=self._apply).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(btn_frame, text="Clear", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._clear).pack(side="left", padx=(0, 10))
+        ctk.CTkButton(btn_frame, text="Close", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self.destroy).pack(side="right")
+
+    def _draw_automation(self):
+        self.canvas.delete("all")
+        width = 560
+        height = 200
+        for i, (x, y) in enumerate(self.automation_points):
+            px = int(x * width)
+            py = int((1 - y) * height)
+            self.canvas.create_oval(px-5, py-5, px+5, py+5, fill=T["accent"], outline=T["accent"])
+            if i > 0:
+                prev_x = int(self.automation_points[i-1][0] * width)
+                prev_y = int((1 - self.automation_points[i-1][1]) * height)
+                self.canvas.create_line(prev_x, prev_y, px, py, fill=T["accent"], width=2)
+
+    def _add_point(self, event):
+        x = event.x / 560
+        y = 1 - (event.y / 200)
+        self.automation_points.append((x, y))
+        self.automation_points.sort()
+        self._draw_automation()
+
+    def _delete_point(self, event):
+        x = event.x / 560
+        y = 1 - (event.y / 200)
+        self.automation_points = [(px, py) for px, py in self.automation_points if abs(px - x) > 0.05 or abs(py - y) > 0.1]
+        self._draw_automation()
+
+    def _apply(self):
+        if not self.app.current_audio:
+            return
+        self.app._save_undo_state()
+        self.app.current_audio = MusicLicenseGenerator.apply_volume_automation(np.squeeze(self.app.current_audio), self.automation_points)
+        self.app._draw_waveform(self.app.current_audio)
+        self.app.set_status("Volume automation applied")
+        if self.app.current_track_id:
+            self.app.db.add_effect_history(self.app.current_track_id, "Volume Automation")
+
+    def _clear(self):
+        self.automation_points = [(0.0, 1.0), (1.0, 1.0)]
+        self._draw_automation()
+
+
 class App(ctk.CTk):
     def __init__(self):
         super().__init__()
@@ -1389,10 +1730,14 @@ class App(ctk.CTk):
             pass
         self.db = Database()
         self.generator = MusicLicenseGenerator(status_callback=self.set_status, progress_callback=self.set_progress)
+        self.tts = TTSModule(status_callback=self.set_status)
         self.model_loaded = False
         self.current_audio = None
         self.current_audio_path = None
         self.original_audio = None
+        self.current_track_id = None
+        self.current_voice = None
+        self.current_voice_sr = None
         self.is_playing = False
         self.track_count = 0
         self.history = []
@@ -1409,19 +1754,14 @@ class App(ctk.CTk):
         self.batch_var = ctk.IntVar(value=1)
         self.seed_var = ctk.BooleanVar(value=False)
         self.search_var = ctk.StringVar(value="")
-        
-        # Для Tempo Tap
         self.tempo_taps = []
-        self.tempo_tap_active = False
-        
-        # Для Volume Meter
         self.volume_meter_value = 0.0
-        self.volume_meter_running = False
-        
-        # Auto tags
         self.current_tags = {}
         self.current_fingerprint = ""
-        
+        self.current_lufs = -14.0
+        self.clip_active = False
+        self.auto_fade_var = ctk.BooleanVar(value=False)
+        self.graphic_eq_gains = [0.0] * 10
         self._build_ui()
         self._bind_hotkeys()
         self.after(300, self._pulse_status)
@@ -1436,6 +1776,19 @@ class App(ctk.CTk):
         self.bind("<space>", lambda e: self._toggle_play())
         self.bind("<F11>", lambda e: self._toggle_fullscreen())
         self.bind("<F1>", lambda e: self._show_shortcuts())
+        self.bind("<1>", lambda e: self._apply_effect_by_hotkey("reverb"))
+        self.bind("<2>", lambda e: self._apply_effect_by_hotkey("delay"))
+        self.bind("<3>", lambda e: self._apply_effect_by_hotkey("bass"))
+        self.bind("<4>", lambda e: self._apply_effect_by_hotkey("master"))
+        self.bind("<5>", lambda e: self._apply_effect_by_hotkey("vinyl"))
+        self.bind("<6>", lambda e: self._apply_effect_by_hotkey("sidechain"))
+        self.bind("<7>", lambda e: self._apply_effect_by_hotkey("normalize"))
+        self.bind("<8>", lambda e: self._apply_effect_by_hotkey("reverse"))
+        self.bind("<9>", lambda e: self._apply_effect_by_hotkey("pitch_up"))
+
+    def _apply_effect_by_hotkey(self, effect):
+        if self.current_audio is not None:
+            self._apply_effect(effect)
 
     def _build_ui(self):
         main = ctk.CTkFrame(self, fg_color="transparent")
@@ -1453,7 +1806,6 @@ class App(ctk.CTk):
         scrollbar.pack(side="right", fill="y")
         canvas.bind_all("<MouseWheel>", lambda e: canvas.yview_scroll(int(-1*(e.delta/120)), "units"))
 
-        # Grid: 2 колонки (основной контент + история), без spacer
         scrollable_frame.grid_columnconfigure(0, weight=1)
         scrollable_frame.grid_columnconfigure(1, weight=0)
         scrollable_frame.grid_rowconfigure(0, weight=1)
@@ -1467,7 +1819,6 @@ class App(ctk.CTk):
         self._canvas = canvas
         self._scrollable_frame = scrollable_frame
 
-        # HEADER
         header = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         header.pack(fill="x", pady=(0, 14))
         title_row = ctk.CTkFrame(header, fg_color="transparent")
@@ -1480,9 +1831,8 @@ class App(ctk.CTk):
         self.fs_btn = ctk.CTkButton(title_row, text="⛶", width=40, height=30, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 14), command=self._toggle_fullscreen).pack(side="right", padx=(0, 10))
         self.counter_label = ctk.CTkLabel(title_row, text=f"{self.track_count} {tr('tracks')}", font=("Segoe UI", 12), text_color=T["text_dim"])
         self.counter_label.pack(side="right", pady=6)
-        ctk.CTkLabel(header, text="Royalty-free AI audio • Multilingual licenses • QR verified", font=("Segoe UI", 13), text_color=T["text_dim"]).pack(anchor="w", padx=22, pady=(0, 18))
+        ctk.CTkLabel(header, text="Royalty-free AI audio • TTS Voice • Multilingual licenses", font=("Segoe UI", 13), text_color=T["text_dim"]).pack(anchor="w", padx=22, pady=(0, 18))
 
-        # STATUS
         status_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         status_card.pack(fill="x", pady=(0, 14))
         if self.model_loaded:
@@ -1494,7 +1844,10 @@ class App(ctk.CTk):
         self.progress_bar.pack(fill="x", padx=22, pady=(0, 14))
         self.progress_bar.set(1.0 if self.model_loaded else 0)
 
-        # PROMPT
+        self.clip_indicator = ctk.CTkLabel(status_card, text="🔴 CLIP", font=("Segoe UI", 12, "bold"), text_color=T["danger"])
+        self.clip_indicator.pack(anchor="e", padx=22, pady=(0, 8))
+        self.clip_indicator.pack_forget()
+
         prompt_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         prompt_card.pack(fill="x", pady=(0, 14))
         prompt_header = ctk.CTkFrame(prompt_card, fg_color="transparent")
@@ -1523,7 +1876,6 @@ class App(ctk.CTk):
             if desc:
                 chip.bind("<Button-3>", lambda e, d=desc: self._show_tooltip(e, d))
 
-        # SETTINGS
         settings_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         settings_card.pack(fill="x", pady=(0, 14))
         self._add_slider_row(settings_card, tr("duration"), 5, 120, 10, self._update_duration_label)
@@ -1538,6 +1890,7 @@ class App(ctk.CTk):
         loop_row = ctk.CTkFrame(settings_card, fg_color="transparent")
         loop_row.pack(fill="x", padx=22, pady=(0, 10))
         ctk.CTkCheckBox(loop_row, text=tr("loop_mode"), variable=self.loop_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"]).pack(side="left")
+        ctk.CTkCheckBox(loop_row, text=tr("auto_fade"), variable=self.auto_fade_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"]).pack(side="left", padx=(20, 0))
         batch_row = ctk.CTkFrame(settings_card, fg_color="transparent")
         batch_row.pack(fill="x", padx=22, pady=(0, 18))
         ctk.CTkLabel(batch_row, text=tr("batch"), font=("Segoe UI", 12)).pack(side="left")
@@ -1553,7 +1906,6 @@ class App(ctk.CTk):
         self.seed_entry = ctk.CTkEntry(row, width=90, placeholder_text="42", fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=10, state="disabled")
         self.seed_entry.pack(side="left", padx=10)
 
-        # ACTION BUTTONS
         btn_frame = ctk.CTkFrame(left, fg_color="transparent")
         btn_frame.pack(fill="x", pady=(0, 14))
         self.generate_btn = ctk.CTkButton(btn_frame, text=tr("generate"), height=58, corner_radius=18, font=("Segoe UI Variable Display", 17, "bold"), fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", command=self._on_generate)
@@ -1561,7 +1913,6 @@ class App(ctk.CTk):
         self.export_btn = ctk.CTkButton(btn_frame, text=tr("export"), height=58, corner_radius=18, font=("Segoe UI", 14, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._export_audio, state="disabled")
         self.export_btn.pack(side="left", fill="x", expand=True)
 
-        # DOWNLOAD BUTTONS
         download_frame = ctk.CTkFrame(left, fg_color="transparent")
         download_frame.pack(fill="x", pady=(0, 14))
         self.download_wav_btn = ctk.CTkButton(download_frame, text=tr("download_wav"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=lambda: self._quick_download("wav"), state="disabled")
@@ -1573,7 +1924,6 @@ class App(ctk.CTk):
         self.game_ready_btn = ctk.CTkButton(download_frame, text=tr("game_ready"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["success"], hover_color="#2BA84A", text_color="#FFFFFF", command=self._export_game_ready, state="disabled")
         self.game_ready_btn.pack(side="left", fill="x", expand=True)
 
-        # NEW FEATURES ROW
         new_features_frame = ctk.CTkFrame(left, fg_color="transparent")
         new_features_frame.pack(fill="x", pady=(0, 14))
         self.tempo_tap_btn = ctk.CTkButton(new_features_frame, text=tr("tempo_tap"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._tempo_tap)
@@ -1583,7 +1933,60 @@ class App(ctk.CTk):
         self.fingerprint_btn = ctk.CTkButton(new_features_frame, text=tr("fingerprint"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._copy_fingerprint, state="disabled")
         self.fingerprint_btn.pack(side="left", fill="x", expand=True)
 
-        # VOLUME METER
+        advanced_features_frame = ctk.CTkFrame(left, fg_color="transparent")
+        advanced_features_frame.pack(fill="x", pady=(0, 14))
+        self.graphic_eq_btn = ctk.CTkButton(advanced_features_frame, text=tr("graphic_eq"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._open_graphic_eq, state="disabled")
+        self.graphic_eq_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.volume_auto_btn = ctk.CTkButton(advanced_features_frame, text=tr("volume_automation"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._open_volume_automation, state="disabled")
+        self.volume_auto_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.batch_export_btn = ctk.CTkButton(advanced_features_frame, text=tr("batch_export"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._batch_export_all, state="disabled")
+        self.batch_export_btn.pack(side="left", fill="x", expand=True)
+
+        # ===== TTS PANEL =====
+        tts_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
+        tts_card.pack(fill="x", pady=(0, 14))
+        ctk.CTkLabel(tts_card, text=tr("tts_section"), font=("Segoe UI Variable Display", 14, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=22, pady=(18, 12))
+        
+        self.tts_text = ctk.CTkTextbox(tts_card, height=60, corner_radius=12, font=("Segoe UI", 13), fg_color=T["card_hover"], border_color=T["border"], border_width=1)
+        self.tts_text.pack(fill="x", padx=22, pady=(0, 10))
+        self.tts_text.insert("1.0", "Внимание. Босс приближается.")
+        
+        tts_row = ctk.CTkFrame(tts_card, fg_color="transparent")
+        tts_row.pack(fill="x", padx=22, pady=(0, 10))
+        ctk.CTkLabel(tts_row, text=tr("tts_voice"), font=("Segoe UI", 12)).pack(side="left")
+        self.tts_voice_var = ctk.StringVar(value="ru_female_1")
+        tts_menu = ctk.CTkOptionMenu(tts_row, variable=self.tts_voice_var, values=list(TTS_VOICE_LABELS.keys()), width=150, command=self._update_tts_voice_label)
+        tts_menu.pack(side="left", padx=10)
+        self.tts_voice_label = ctk.CTkLabel(tts_row, text=TTS_VOICE_LABELS["ru_female_1"], font=("Segoe UI", 11), text_color=T["text_dim"])
+        self.tts_voice_label.pack(side="left", padx=10)
+        
+        ctk.CTkLabel(tts_row, text=tr("tts_speed"), font=("Segoe UI", 12)).pack(side="left", padx=(20, 0))
+        self.tts_speed_var = ctk.DoubleVar(value=1.0)
+        tts_speed = ctk.CTkSlider(tts_row, from_=0.5, to=2.0, variable=self.tts_speed_var, width=120)
+        tts_speed.pack(side="left", padx=10)
+        self.tts_speed_label = ctk.CTkLabel(tts_row, text="1.0x", font=("Segoe UI", 11, "bold"), text_color=T["accent"], width=40)
+        self.tts_speed_label.pack(side="left")
+        self.tts_speed_var.trace("w", lambda *a: self.tts_speed_label.configure(text=f"{self.tts_speed_var.get():.1f}x"))
+        
+        vol_row = ctk.CTkFrame(tts_card, fg_color="transparent")
+        vol_row.pack(fill="x", padx=22, pady=(0, 10))
+        ctk.CTkLabel(vol_row, text=tr("tts_volume"), font=("Segoe UI", 12)).pack(side="left")
+        self.tts_volume_var = ctk.DoubleVar(value=0.7)
+        tts_vol = ctk.CTkSlider(vol_row, from_=0.0, to=1.0, variable=self.tts_volume_var, width=200)
+        tts_vol.pack(side="left", padx=10)
+        self.tts_volume_label = ctk.CTkLabel(vol_row, text="70%", font=("Segoe UI", 11, "bold"), text_color=T["accent"], width=40)
+        self.tts_volume_label.pack(side="left")
+        self.tts_volume_var.trace("w", lambda *a: self.tts_volume_label.configure(text=f"{int(self.tts_volume_var.get()*100)}%"))
+        
+        tts_btn_row = ctk.CTkFrame(tts_card, fg_color="transparent")
+        tts_btn_row.pack(fill="x", padx=22, pady=(0, 16))
+        self.tts_generate_btn = ctk.CTkButton(tts_btn_row, text=tr("tts_generate"), height=40, corner_radius=12, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12, "bold"), command=self._generate_voice)
+        self.tts_generate_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.mix_voice_btn = ctk.CTkButton(tts_btn_row, text=tr("tts_mix"), height=40, corner_radius=12, fg_color=T["success"], hover_color="#2BA84A", text_color="#FFFFFF", font=("Segoe UI", 12, "bold"), command=self._mix_voice_with_track, state="disabled")
+        self.mix_voice_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        self.voice_wav_btn = ctk.CTkButton(tts_btn_row, text=tr("tts_save"), height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 12, "bold"), command=self._download_voice_wav, state="disabled")
+        self.voice_wav_btn.pack(side="left", fill="x", expand=True)
+
         volume_frame = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=12, border_color=T["border"], border_width=1)
         volume_frame.pack(fill="x", pady=(0, 14))
         ctk.CTkLabel(volume_frame, text=tr("volume_meter"), font=("Segoe UI", 11, "bold"), text_color=T["text_dim"]).pack(anchor="w", padx=15, pady=(10, 8))
@@ -1593,7 +1996,12 @@ class App(ctk.CTk):
         self.volume_meter_label = ctk.CTkLabel(volume_frame, text="0%", font=("Segoe UI", 10), text_color=T["text_dim"])
         self.volume_meter_label.pack(anchor="w", padx=15, pady=(0, 10))
 
-        # WAVE
+        lufs_frame = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=12, border_color=T["border"], border_width=1)
+        lufs_frame.pack(fill="x", pady=(0, 14))
+        ctk.CTkLabel(lufs_frame, text=tr("lufs_meter"), font=("Segoe UI", 11, "bold"), text_color=T["text_dim"]).pack(anchor="w", padx=15, pady=(10, 8))
+        self.lufs_label = ctk.CTkLabel(lufs_frame, text="-14.0 LUFS (Streaming Standard)", font=("Consolas", 14, "bold"), text_color=T["lufs"])
+        self.lufs_label.pack(anchor="w", padx=15, pady=(0, 10))
+
         self.wave_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1, height=150)
         self.wave_card.pack(fill="x", pady=(0, 14))
         self.wave_card.pack_propagate(False)
@@ -1605,17 +2013,16 @@ class App(ctk.CTk):
         self.wave_placeholder = ctk.CTkLabel(self.wave_card, text="Visualization will appear after generation", font=("Segoe UI", 12), text_color=T["text_dim"])
         self.wave_placeholder.pack(expand=True)
 
-        # EFFECTS
         effects_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         effects_card.pack(fill="x", pady=(0, 14))
         ctk.CTkLabel(effects_card, text=tr("effects"), font=("Segoe UI Variable Display", 14, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=22, pady=(18, 12))
         effects_grid = ctk.CTkFrame(effects_card, fg_color="transparent")
         effects_grid.pack(fill="x", padx=22, pady=(0, 16))
         effect_buttons = [
-            ("Reverb", "reverb"), ("Delay", "delay"), ("Pitch +2", "pitch_up"), ("Pitch -2", "pitch_down"),
-            ("Speed 1.2x", "speed_up"), ("Reverse", "reverse"), ("Bass Boost", "bass"), ("Normalize", "normalize"),
-            ("Auto Master", "master"), ("Harmonizer", "harmonizer"), ("Spectral Gate", "gate"), ("Sidechain", "sidechain"),
-            ("Vinyl", "vinyl"), ("A/B Compare", "ab"), ("Undo", "undo"), ("Redo", "redo"),
+            ("Reverb [1]", "reverb"), ("Delay [2]", "delay"), ("Pitch +2 [9]", "pitch_up"), ("Pitch -2", "pitch_down"),
+            ("Speed 1.2x", "speed_up"), ("Reverse [8]", "reverse"), ("Bass Boost [3]", "bass"), ("Normalize [7]", "normalize"),
+            ("Auto Master [4]", "master"), ("Harmonizer", "harmonizer"), ("Spectral Gate", "gate"), ("Sidechain [6]", "sidechain"),
+            ("Vinyl [5]", "vinyl"), ("A/B Compare", "ab"), ("Undo", "undo"), ("Redo", "redo"),
             ("Copy Hash", "copy_hash"), ("Stems", "stems"),
         ]
         for i, (text, cmd) in enumerate(effect_buttons):
@@ -1629,21 +2036,18 @@ class App(ctk.CTk):
         for c in range(4):
             effects_grid.grid_columnconfigure(c, weight=1)
 
-        # METADATA
         meta_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         meta_card.pack(fill="x", pady=(0, 14))
         ctk.CTkLabel(meta_card, text=tr("metadata"), font=("Segoe UI", 11, "bold"), text_color=T["text_dim"]).pack(anchor="w", padx=22, pady=(16, 8))
-        self.meta_text = ctk.CTkLabel(meta_card, text="BPM: -- | Key: -- | Duration: -- | RMS: --", font=("Consolas", 12), text_color=T["text_primary"], wraplength=700, justify="left")
+        self.meta_text = ctk.CTkLabel(meta_card, text="BPM: -- | Key: -- | Duration: -- | RMS: -- | LUFS: --", font=("Consolas", 12), text_color=T["text_primary"], wraplength=700, justify="left")
         self.meta_text.pack(anchor="w", padx=22, pady=(0, 16))
 
-        # TAGS
         tags_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         tags_card.pack(fill="x", pady=(0, 14))
         ctk.CTkLabel(tags_card, text="🏷️ AUTO TAGS", font=("Segoe UI", 11, "bold"), text_color=T["text_dim"]).pack(anchor="w", padx=22, pady=(16, 8))
         self.tags_text = ctk.CTkLabel(tags_card, text="Genre: -- | Mood: -- | Energy: -- | Fingerprint: --", font=("Consolas", 12), text_color=T["text_primary"], wraplength=700, justify="left")
         self.tags_text.pack(anchor="w", padx=22, pady=(0, 16))
 
-        # RESULT
         result_card = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=22, border_color=T["border"], border_width=1)
         result_card.pack(fill="x")
         ctk.CTkLabel(result_card, text=tr("result"), font=("Segoe UI", 11, "bold"), text_color=T["text_dim"]).pack(anchor="w", padx=22, pady=(16, 8))
@@ -1658,7 +2062,6 @@ class App(ctk.CTk):
         self.open_btn = ctk.CTkButton(btn_row, text=tr("folder"), width=100, height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["accent"], font=("Segoe UI", 13, "bold"), command=self._open_folder, state="disabled")
         self.open_btn.pack(side="left")
 
-        # RIGHT PANEL
         ctk.CTkLabel(right, text=tr("history"), font=("Segoe UI Variable Display", 18, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=20, pady=(20, 14))
         self.search_entry = ctk.CTkEntry(right, placeholder_text=tr("search"), fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=10, textvariable=self.search_var)
         self.search_entry.pack(fill="x", padx=12, pady=(0, 10))
@@ -1672,20 +2075,27 @@ class App(ctk.CTk):
         self.history_empty = ctk.CTkLabel(self.history_scroll, text=tr("empty_history"), font=("Segoe UI", 12), text_color=T["text_dim"], justify="center")
         self.history_empty.pack(expand=True, pady=40)
 
+    def _update_tts_voice_label(self, value):
+        self.tts_voice_label.configure(text=TTS_VOICE_LABELS.get(value, value))
+
     def _open_ai_assistant(self):
         AIAssistantWindow(self)
+
+    def _open_graphic_eq(self):
+        if self.current_audio is not None:
+            GraphicEQWindow(self)
+
+    def _open_volume_automation(self):
+        if self.current_audio is not None:
+            VolumeAutomationWindow(self)
 
     def _show_shortcuts(self):
         ShortcutsWindow(self)
 
     def _tempo_tap(self):
-        """Tempo Tap — тапай в ритм для определения BPM"""
         current_time = time.time()
         self.tempo_taps.append(current_time)
-        
-        # Удаляем тапы старше 5 секунд
         self.tempo_taps = [t for t in self.tempo_taps if current_time - t < 5]
-        
         if len(self.tempo_taps) >= 2:
             intervals = [self.tempo_taps[i+1] - self.tempo_taps[i] for i in range(len(self.tempo_taps)-1)]
             avg_interval = sum(intervals) / len(intervals)
@@ -1693,30 +2103,23 @@ class App(ctk.CTk):
             self.bpm_entry.delete(0, "end")
             self.bpm_entry.insert(0, str(bpm))
             self.set_status(f"{tr('bpm_detected')}: {bpm}")
-        
-        # Визуальный фидбек
         self.tempo_tap_btn.configure(text=f"Tap! ({len(self.tempo_taps)})")
         self.after(200, lambda: self.tempo_tap_btn.configure(text=tr("tempo_tap")))
 
     def _generate_auto_tags(self):
-        """Генерирует автоматические теги"""
         if not self.current_audio:
             self.set_status(tr("generate_first"))
             return
-        
         bpm = self.generator.detect_bpm(self.current_audio)
         tags = MusicLicenseGenerator.generate_tags(self.current_audio, bpm)
         fingerprint = MusicLicenseGenerator.generate_fingerprint(self.current_audio)
-        
         self.current_tags = tags
         self.current_fingerprint = fingerprint
-        
         tags_text = f"Genre: {tags['genre']} | Mood: {tags['mood']} | Energy: {tags['energy']}% | Fingerprint: {fingerprint}"
         self.tags_text.configure(text=tags_text)
         self.set_status(tr("tags_generated"))
 
     def _copy_fingerprint(self):
-        """Копирует fingerprint в буфер обмена"""
         if not self.current_fingerprint:
             self.set_status(tr("generate_first"))
             return
@@ -1724,17 +2127,39 @@ class App(ctk.CTk):
         self.set_status(tr("fingerprint_copied"))
 
     def _update_volume_meter(self):
-        """Обновляет индикатор громкости"""
         if self.is_playing and self.current_audio is not None:
-            # Вычисляем RMS текущего фрагмента
             rms = np.sqrt(np.mean(self.current_audio ** 2))
             volume_percent = min(100, int(rms * 200))
             self.volume_meter_bar.set(volume_percent / 100)
             self.volume_meter_label.configure(text=f"{volume_percent}%")
+            if volume_percent > 95:
+                self.clip_indicator.pack(anchor="e", padx=22, pady=(0, 8))
+            else:
+                self.clip_indicator.pack_forget()
             self.after(100, self._update_volume_meter)
         else:
             self.volume_meter_bar.set(0)
             self.volume_meter_label.configure(text="0%")
+            self.clip_indicator.pack_forget()
+
+    def _batch_export_all(self):
+        if not self.current_audio:
+            self.set_status(tr("generate_first"))
+            return
+        try:
+            audio = np.squeeze(self.current_audio)
+            wav_file = MusicLicenseGenerator.save_wav(audio)
+            self.set_status(f"Exported: {wav_file}")
+            if LICENSE_MODE == "PRO":
+                mp3_file = MusicLicenseGenerator.save_mp3(audio)
+                self.set_status(f"Exported: {mp3_file}")
+            ogg_file = MusicLicenseGenerator.save_ogg(audio)
+            self.set_status(f"Exported: {ogg_file}")
+            flac_file = MusicLicenseGenerator.save_flac(audio)
+            self.set_status(f"Exported: {flac_file}")
+            self.set_status("Batch export complete: WAV + OGG + FLAC" + (" + MP3" if LICENSE_MODE == "PRO" else ""))
+        except Exception as e:
+            self.set_status(f"Batch export error: {str(e)}")
 
     def _quick_download(self, format):
         if not self.current_audio:
@@ -1746,6 +2171,8 @@ class App(ctk.CTk):
                 messagebox.showinfo("PRO feature", "MP3 export is PRO only. Enter promo code in Settings.")
                 return
             audio = np.squeeze(self.current_audio)
+            if self.auto_fade_var.get():
+                audio = MusicLicenseGenerator.apply_fade(audio, fade_in_sec=2, fade_out_sec=2)
             if format == "wav":
                 filename = MusicLicenseGenerator.save_wav(audio)
             elif format == "mp3":
@@ -1782,6 +2209,60 @@ class App(ctk.CTk):
             os.startfile(game_dir)
         except Exception as e:
             self.set_status(f"Game export error: {str(e)}")
+
+    # ===== TTS METHODS =====
+    def _generate_voice(self):
+        if not HAS_EDGE_TTS:
+            self.set_status("edge-tts не установлен. pip install edge-tts")
+            return
+        text = self.tts_text.get("1.0", "end").strip()
+        if not text:
+            self.set_status(tr("tts_no_text"))
+            return
+        voice_key = self.tts_voice_var.get()
+        speed = self.tts_speed_var.get()
+        rate_percent = int((speed - 1.0) * 100)
+        rate_str = f"+{rate_percent}%" if rate_percent >= 0 else f"{rate_percent}%"
+        
+        def worker():
+            try:
+                audio, sr = self.tts.generate_voice(text, voice_key, rate=rate_str)
+                self.current_voice = audio
+                self.current_voice_sr = sr
+                def done():
+                    duration = len(audio) / sr
+                    self.set_status(f"{tr('tts_ready')} ({duration:.1f}с)")
+                    self.mix_voice_btn.configure(state="normal")
+                    self.voice_wav_btn.configure(state="normal")
+                self.after(0, done)
+            except Exception as e:
+                err_msg = str(e)
+                self.after(0, lambda: self.set_status(f"{tr('tts_error')}: {err_msg}"))
+        
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _mix_voice_with_track(self):
+        if not hasattr(self, 'current_voice') or self.current_audio is None:
+            self.set_status(tr("tts_no_voice"))
+            return
+        self._save_undo_state()
+        mixed = self.tts.mix_with_track(
+            self.current_voice, self.current_voice_sr,
+            np.squeeze(self.current_audio), SAMPLE_RATE,
+            self.tts_volume_var.get()
+        )
+        self.current_audio = mixed
+        self._draw_waveform(mixed)
+        self.set_status(tr("tts_mixed"))
+        if self.current_track_id:
+            self.db.add_effect_history(self.current_track_id, "TTS Mix")
+
+    def _download_voice_wav(self):
+        if not hasattr(self, 'current_voice'):
+            self.set_status(tr("tts_no_voice"))
+            return
+        filename = self.tts.save_voice_wav(self.current_voice, self.current_voice_sr)
+        self.set_status(f"{tr('tts_saved')}: {filename}")
 
     def _show_tooltip(self, event, text):
         if self._tooltip:
@@ -1838,11 +2319,15 @@ class App(ctk.CTk):
         try:
             meta = self.meta_text.cget("text")
         except:
-            meta = "BPM: -- | Key: -- | Duration: -- | RMS: --"
+            meta = "BPM: -- | Key: -- | Duration: -- | RMS: -- | LUFS: --"
         try:
             tags = self.tags_text.cget("text")
         except:
             tags = "Genre: -- | Mood: -- | Energy: -- | Fingerprint: --"
+        try:
+            tts_text = self.tts_text.get("1.0", "end").strip()
+        except:
+            tts_text = ""
         for w in self.winfo_children():
             w.destroy()
         self._build_ui()
@@ -1873,6 +2358,9 @@ class App(ctk.CTk):
             self.result_text.configure(text=info, text_color=T["text_primary"])
             self.meta_text.configure(text=meta, text_color=T["text_primary"])
             self.tags_text.configure(text=tags, text_color=T["text_primary"])
+            if tts_text:
+                self.tts_text.delete("1.0", "end")
+                self.tts_text.insert("1.0", tts_text)
             if self.current_audio is not None:
                 self._draw_waveform(self.current_audio)
                 self.play_btn.configure(state="normal")
@@ -1885,6 +2373,12 @@ class App(ctk.CTk):
                 self.game_ready_btn.configure(state="normal")
                 self.auto_tags_btn.configure(state="normal")
                 self.fingerprint_btn.configure(state="normal")
+                self.graphic_eq_btn.configure(state="normal")
+                self.volume_auto_btn.configure(state="normal")
+                self.batch_export_btn.configure(state="normal")
+            if hasattr(self, 'current_voice') and self.current_voice is not None:
+                self.mix_voice_btn.configure(state="normal")
+                self.voice_wav_btn.configure(state="normal")
             self._update_history()
             self._update_favorites()
         except Exception as e:
@@ -1906,6 +2400,12 @@ class App(ctk.CTk):
             self._separate_stems()
         elif cmd == "game_export":
             self._export_game_ready()
+        elif cmd == "graphic_eq":
+            self._open_graphic_eq()
+        elif cmd == "volume_automation":
+            self._open_volume_automation()
+        elif cmd == "batch_export":
+            self._batch_export_all()
         else:
             self._apply_effect(cmd)
 
@@ -2084,6 +2584,8 @@ class App(ctk.CTk):
             self.current_audio = audio
             self._draw_waveform(audio)
             self.set_status(f"{tr('applied')}: {effect}")
+            if self.current_track_id:
+                self.db.add_effect_history(self.current_track_id, effect)
         except Exception as e:
             err_msg = str(e)
             self.set_status(f"{tr('effect_error')}: {err_msg}")
@@ -2164,6 +2666,9 @@ class App(ctk.CTk):
         self.game_ready_btn.configure(state="disabled")
         self.auto_tags_btn.configure(state="disabled")
         self.fingerprint_btn.configure(state="disabled")
+        self.graphic_eq_btn.configure(state="disabled")
+        self.volume_auto_btn.configure(state="disabled")
+        self.batch_export_btn.configure(state="disabled")
         self.set_progress(0)
         self.status_label.configure(text_color=T["accent"])
         threading.Thread(target=self._generate_worker, args=(prompt, duration, user_name, seed, temperature, guidance_scale, loop_mode, batch_count), daemon=True).start()
@@ -2189,8 +2694,10 @@ class App(ctk.CTk):
             bpm = self.generator.detect_bpm(best_audio)
             key = self.generator.detect_key(best_audio)
             analytics = self.generator.get_audio_analytics(best_audio)
+            lufs = MusicLicenseGenerator.calculate_lufs(best_audio)
+            self.current_lufs = lufs
             license_type = "Commercial" if LICENSE_MODE == "PRO" else "Personal"
-            pdf = self.generator.generate_license_pdf(wav, file_hash, user_name, license_type, bpm, key, analytics)
+            pdf = self.generator.generate_license_pdf(wav, file_hash, user_name, license_type, bpm, key, analytics, lufs)
             zip_file = self.generator.create_package(wav, pdf)
             self.track_count += 1
             dur_str = f"{duration//60}:{duration%60:02d}" if duration >= 60 else f"{duration}s"
@@ -2198,7 +2705,7 @@ class App(ctk.CTk):
             peak_val = analytics['peak']
             dr_val = analytics['dynamic_range_db']
             file_size = os.path.getsize(zip_file) // 1024
-            info = (f"File: {zip_file}\nDuration: {dur_str}\nLicensee: {user_name}\nLicense: {license_type} (EN/DE/FR/RU)\nBPM: {bpm or '--'} | Key: {key or '--'}\nRMS: {rms_val} | Peak: {peak_val}\nDynamic Range: {dr_val} dB\nTemp: {temperature:.1f} | Guidance: {guidance_scale:.1f}\nSHA-256: {file_hash[:32]}...\nSize: {file_size} KB\nQR verification: scan license page 1")
+            info = (f"File: {zip_file}\nDuration: {dur_str}\nLicensee: {user_name}\nLicense: {license_type} (EN/DE/FR/RU)\nBPM: {bpm or '--'} | Key: {key or '--'}\nRMS: {rms_val} | Peak: {peak_val}\nDynamic Range: {dr_val} dB\nLUFS: {lufs}\nTemp: {temperature:.1f} | Guidance: {guidance_scale:.1f}\nSHA-256: {file_hash[:32]}...\nSize: {file_size} KB\nQR verification: scan license page 1")
             if seed is not None:
                 info += f"\nSeed: {seed}"
             if batch_count > 1:
@@ -2216,14 +2723,17 @@ class App(ctk.CTk):
                 file_hash=file_hash, file_path=zip_file,
                 seed=seed, temperature=temperature, guidance_scale=guidance_scale,
                 loop_mode=1 if loop_mode else 0, audio_preview=preview_str,
-                tags=tags_str, fingerprint=fingerprint
+                tags=tags_str, fingerprint=fingerprint, lufs=lufs
             )
-            self.history.insert(0, {"id": track_id, "time": datetime.now().strftime("%H:%M"), "prompt": prompt[:60] + "..." if len(prompt) > 60 else prompt, "duration": dur_str, "file": zip_file, "bpm": bpm, "hash": file_hash, "favorite": False, "preview": preview_str, "tags": tags, "fingerprint": fingerprint})
+            self.current_track_id = track_id
+            self.history.insert(0, {"id": track_id, "time": datetime.now().strftime("%H:%M"), "prompt": prompt[:60] + "..." if len(prompt) > 60 else prompt, "duration": dur_str, "file": zip_file, "bpm": bpm, "hash": file_hash, "favorite": False, "preview": preview_str, "tags": tags, "fingerprint": fingerprint, "lufs": lufs})
             self.history = self.history[:20]
             def done():
                 self.result_text.configure(text=info, text_color=T["text_primary"])
-                self.meta_text.configure(text=f"BPM: {bpm or '--'} | Key: {key or '--'} | Duration: {dur_str} | RMS: {rms_val} | Loop: {'Yes' if loop_mode else 'No'}", text_color=T["text_primary"])
-                self.tags_text.configure(text=f"Genre: {tags['genre']} | Mood: {tags['mood']} | Energy: {tags['energy']}% | Fingerprint: {fingerprint}", text_color=T["text_primary"])
+                self.meta_text.configure(text=f"BPM: {bpm or '--'} | Key: {key or '--'} | Duration: {dur_str} | RMS: {rms_val} | LUFS: {lufs} | Loop: {'Yes' if loop_mode else 'No'}", text_color=T["text_primary"])
+                self.lufs_label.configure(text=f"{lufs} LUFS {'(OK)' if -16 <= lufs <= -12 else '(Too loud/quiet)'}", text_color=T["lufs"] if -16 <= lufs <= -12 else T["warning"])
+                tags_text = f"Genre: {tags['genre']} | Mood: {tags['mood']} | Energy: {tags['energy']}% | Fingerprint: {fingerprint}"
+                self.tags_text.configure(text=tags_text, text_color=T["text_primary"])
                 self.generate_btn.configure(state="normal", text=tr("generate"))
                 self.play_btn.configure(state="normal")
                 self.save_btn.configure(state="normal")
@@ -2235,6 +2745,9 @@ class App(ctk.CTk):
                 self.game_ready_btn.configure(state="normal")
                 self.auto_tags_btn.configure(state="normal")
                 self.fingerprint_btn.configure(state="normal")
+                self.graphic_eq_btn.configure(state="normal")
+                self.volume_auto_btn.configure(state="normal")
+                self.batch_export_btn.configure(state="normal")
                 self.counter_label.configure(text=f"{self.track_count} {tr('tracks')}")
                 self.set_status(tr("ready"))
                 self.status_label.configure(text_color=T["success"])
@@ -2268,6 +2781,7 @@ class App(ctk.CTk):
             "batch_count": self.batch_var.get(),
             "bpm": self.bpm_entry.get(),
             "key": self.key_entry.get(),
+            "auto_fade": self.auto_fade_var.get(),
             "timestamp": datetime.now().isoformat(),
         }
         filename = f"project_{datetime.now().strftime('%Y%m%d_%H%M%S')}.json"
@@ -2283,26 +2797,29 @@ class App(ctk.CTk):
         export_path = filedialog.asksaveasfilename(title="Export audio", defaultextension=".wav", filetypes=[("WAV", "*.wav"), ("MP3", "*.mp3"), ("OGG", "*.ogg"), ("FLAC", "*.flac"), ("MIDI", "*.mid")])
         if export_path:
             try:
+                audio = np.squeeze(self.current_audio)
+                if self.auto_fade_var.get():
+                    audio = MusicLicenseGenerator.apply_fade(audio, fade_in_sec=2, fade_out_sec=2)
                 if export_path.endswith(".mp3"):
                     if LICENSE_MODE == "FREE":
                         messagebox.showinfo("PRO feature", "MP3 export is PRO only")
                         return
                     metadata = {"artist": "Aegis Audio", "title": self.prompt_box.get("1.0", "end").strip()[:50], "genre": "Electronic"}
-                    bpm = self.generator.detect_bpm(self.current_audio)
+                    bpm = self.generator.detect_bpm(audio)
                     if bpm:
                         metadata["bpm"] = bpm
-                    self.generator.save_mp3(self.current_audio, metadata=metadata)
+                    self.generator.save_mp3(audio, metadata=metadata)
                 elif export_path.endswith(".ogg"):
-                    self.generator.save_ogg(self.current_audio)
+                    self.generator.save_ogg(audio)
                 elif export_path.endswith(".flac"):
-                    self.generator.save_flac(self.current_audio)
+                    self.generator.save_flac(audio)
                 elif export_path.endswith(".mid"):
-                    midi_path = self.generator.save_midi(self.current_audio)
+                    midi_path = self.generator.save_midi(audio)
                     if midi_path:
                         self.set_status(f"MIDI exported: {midi_path}")
                     return
                 else:
-                    self.generator.save_wav(self.current_audio)
+                    self.generator.save_wav(audio)
                 self.set_status(f"{tr('exported')}: {export_path}")
             except Exception as e:
                 err_msg = str(e)
@@ -2342,7 +2859,8 @@ class App(ctk.CTk):
             prompt_short = entry["prompt"][:60]
             ctk.CTkLabel(item, text=prompt_short, font=("Segoe UI", 11), text_color=T["text_primary"], wraplength=240, justify="left").pack(anchor="w", padx=12, pady=(0, 2))
             bpm_text = f" | {entry['bpm']} BPM" if entry.get('bpm') else ""
-            ctk.CTkLabel(item, text=f"{entry['duration']}{bpm_text}", font=("Segoe UI", 10), text_color=T["text_dim"]).pack(anchor="w", padx=12, pady=(0, 10))
+            lufs_text = f" | {entry.get('lufs', -14)} LUFS" if entry.get('lufs') else ""
+            ctk.CTkLabel(item, text=f"{entry['duration']}{bpm_text}{lufs_text}", font=("Segoe UI", 10), text_color=T["text_dim"]).pack(anchor="w", padx=12, pady=(0, 10))
 
     def _update_favorites(self):
         for w in self.favorites_scroll.winfo_children():
