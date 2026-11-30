@@ -14,3 +14,4 @@ pyperclip
 pretty_midi
 qrcode
 Pillow
+edge-tts
