@@ -13,6 +13,7 @@ import sqlite3
 import shutil
 import time
 import asyncio
+import io
 from datetime import datetime
 from fpdf import FPDF
 import zipfile
@@ -102,7 +103,6 @@ PRESETS = {
     "Electronic": {"prompt": "upbeat electronic dance music, energetic synths, driving beat, 128 bpm", "bpm": 128, "key": "A major"},
 }
 
-# Голоса edge-tts
 TTS_VOICES = {
     "ru_female_1": "ru-RU-SvetlanaNeural",
     "ru_female_2": "ru-RU-DariyaNeural",
@@ -427,34 +427,50 @@ class TTSModule:
     def __init__(self, status_callback=None):
         self.status = status_callback or (lambda x: None)
     
-    def generate_voice(self, text, voice_key="ru_female_1", rate="+0%", volume="+0%"):
-        """Генерирует голос из текста. Возвращает (audio_np, sample_rate)"""
+    def generate_voice(self, text, voice_key="ru_female_1", rate="+0%", volume="+0%", max_retries=3):
+        """Генерирует голос из текста с повторными попытками"""
         if not HAS_EDGE_TTS:
             raise RuntimeError("edge-tts не установлен. Выполни: pip install edge-tts")
         
         voice_name = TTS_VOICES.get(voice_key, "ru-RU-SvetlanaNeural")
         
-        async def _generate():
-            communicate = edge_tts.Communicate(text, voice_name, rate=rate, volume=volume)
-            audio_chunks = []
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    audio_chunks.append(chunk["data"])
-            return b"".join(audio_chunks)
+        last_error = None
+        for attempt in range(max_retries):
+            try:
+                self.status(f"Генерирую голос (попытка {attempt+1}/{max_retries})...")
+                
+                async def _generate():
+                    communicate = edge_tts.Communicate(text, voice_name, rate=rate, volume=volume)
+                    audio_chunks = []
+                    async for chunk in communicate.stream():
+                        if chunk["type"] == "audio":
+                            audio_chunks.append(chunk["data"])
+                    return b"".join(audio_chunks)
+                
+                audio_bytes = asyncio.run(_generate())
+                
+                if not audio_bytes:
+                    raise RuntimeError("Пустой ответ от сервера")
+                
+                # Конвертируем MP3 в numpy
+                audio_segment = AudioSegment.from_mp3(io.BytesIO(audio_bytes))
+                audio_np = np.array(audio_segment.get_array_of_samples(), dtype=np.float32) / 32768.0
+                sample_rate = audio_segment.frame_rate
+                
+                if audio_segment.channels == 2:
+                    audio_np = audio_np.reshape(-1, 2).mean(axis=1)
+                
+                self.status("✅ Голос готов")
+                return audio_np, sample_rate
+                
+            except Exception as e:
+                last_error = e
+                if attempt < max_retries - 1:
+                    time.sleep(2)
+                else:
+                    break
         
-        self.status(tr("tts_generating"))
-        audio_bytes = asyncio.run(_generate())
-        
-        # Конвертируем MP3 в numpy
-        audio_segment = AudioSegment.from_mp3(io.BytesIO(audio_bytes))
-        audio_np = np.array(audio_segment.get_array_of_samples(), dtype=np.float32) / 32768.0
-        sample_rate = audio_segment.frame_rate
-        
-        if audio_segment.channels == 2:
-            audio_np = audio_np.reshape(-1, 2).mean(axis=1)
-        
-        self.status(tr("tts_ready"))
-        return audio_np, sample_rate
+        raise RuntimeError(f"Не удалось сгенерировать голос после {max_retries} попыток: {last_error}")
     
     def mix_with_track(self, voice_audio, voice_sr, music_audio, music_sr, voice_volume=0.7):
         """Микширует голос с музыкой"""
@@ -479,8 +495,6 @@ class TTSModule:
         sf.write(filename, audio, sr)
         return filename
 
-
-import io
 
 class MusicLicenseGenerator:
     def __init__(self, status_callback=None, progress_callback=None):
@@ -580,7 +594,7 @@ class MusicLicenseGenerator:
         filename = f"track_{datetime.now().strftime('%Y%m%d_%H%M%S')}.mp3"
         tags = {}
         if metadata:
-            for k in ['artist', 'title', 'genre', 'bpm', 'album', 'year']:
+            for k in ['artist', 'title', 'genre', 'bpm']:
                 if metadata.get(k):
                     tags[k] = str(metadata[k])
         audio_segment.export(filename, format="mp3", bitrate=bitrate, tags=tags if tags else None)
@@ -791,17 +805,6 @@ class MusicLicenseGenerator:
         if peak > 0:
             return audio * (target / peak)
         return audio
-
-    @staticmethod
-    def apply_normalize_lufs(audio, target_lufs=-14.0):
-        current_lufs = MusicLicenseGenerator.calculate_lufs(audio)
-        gain_db = target_lufs - current_lufs
-        gain_linear = 10 ** (gain_db / 20)
-        result = audio * gain_linear
-        peak = np.max(np.abs(result))
-        if peak > 1.0:
-            result = result / peak
-        return result
 
     @staticmethod
     def apply_fade(audio, fade_in_sec=0, fade_out_sec=0):
@@ -1346,11 +1349,11 @@ class AIAssistantWindow(ctk.CTkToplevel):
 
     def _handle_command(self, command):
         if not self.app.current_audio:
-            if "tts" not in command:
+            if "tts" not in command and "голос" not in command:
                 return "Сначала сгенерируй трек."
         try:
             if "tts" in command or "голос" in command:
-                text = command.replace("tts", "").replace("голос", "").strip()
+                text = command.replace("tts", "").replace("голос", "").strip().lstrip(":").strip()
                 if text:
                     self.app.tts_text.delete("1.0", "end")
                     self.app.tts_text.insert("1.0", text)
@@ -1954,10 +1957,10 @@ class App(ctk.CTk):
         tts_row = ctk.CTkFrame(tts_card, fg_color="transparent")
         tts_row.pack(fill="x", padx=22, pady=(0, 10))
         ctk.CTkLabel(tts_row, text=tr("tts_voice"), font=("Segoe UI", 12)).pack(side="left")
-        self.tts_voice_var = ctk.StringVar(value="ru_female_1")
+        self.tts_voice_var = ctk.StringVar(value="ru_male_1")
         tts_menu = ctk.CTkOptionMenu(tts_row, variable=self.tts_voice_var, values=list(TTS_VOICE_LABELS.keys()), width=150, command=self._update_tts_voice_label)
         tts_menu.pack(side="left", padx=10)
-        self.tts_voice_label = ctk.CTkLabel(tts_row, text=TTS_VOICE_LABELS["ru_female_1"], font=("Segoe UI", 11), text_color=T["text_dim"])
+        self.tts_voice_label = ctk.CTkLabel(tts_row, text=TTS_VOICE_LABELS["ru_male_1"], font=("Segoe UI", 11), text_color=T["text_dim"])
         self.tts_voice_label.pack(side="left", padx=10)
         
         ctk.CTkLabel(tts_row, text=tr("tts_speed"), font=("Segoe UI", 12)).pack(side="left", padx=(20, 0))
@@ -2213,7 +2216,7 @@ class App(ctk.CTk):
     # ===== TTS METHODS =====
     def _generate_voice(self):
         if not HAS_EDGE_TTS:
-            self.set_status("edge-tts не установлен. pip install edge-tts")
+            self.set_status("❌ edge-tts не установлен. Выполни в PowerShell: pip install edge-tts")
             return
         text = self.tts_text.get("1.0", "end").strip()
         if not text:
@@ -2224,9 +2227,11 @@ class App(ctk.CTk):
         rate_percent = int((speed - 1.0) * 100)
         rate_str = f"+{rate_percent}%" if rate_percent >= 0 else f"{rate_percent}%"
         
+        self.tts_generate_btn.configure(state="disabled", text="⏳ Генерация...")
+        
         def worker():
             try:
-                audio, sr = self.tts.generate_voice(text, voice_key, rate=rate_str)
+                audio, sr = self.tts.generate_voice(text, voice_key, rate=rate_str, max_retries=3)
                 self.current_voice = audio
                 self.current_voice_sr = sr
                 def done():
@@ -2234,10 +2239,14 @@ class App(ctk.CTk):
                     self.set_status(f"{tr('tts_ready')} ({duration:.1f}с)")
                     self.mix_voice_btn.configure(state="normal")
                     self.voice_wav_btn.configure(state="normal")
+                    self.tts_generate_btn.configure(state="normal", text=tr("tts_generate"))
                 self.after(0, done)
             except Exception as e:
                 err_msg = str(e)
-                self.after(0, lambda: self.set_status(f"{tr('tts_error')}: {err_msg}"))
+                def err():
+                    self.set_status(f"{tr('tts_error')}: {err_msg}")
+                    self.tts_generate_btn.configure(state="normal", text=tr("tts_generate"))
+                self.after(0, err)
         
         threading.Thread(target=worker, daemon=True).start()
 
