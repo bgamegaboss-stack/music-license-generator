@@ -49,20 +49,20 @@ THEMES = {
         "clip": "#FF0000", "lufs": "#00FF00"
     },
     "light": {
-        "app": "#F2F2F7", "card": "#FFFFFF", "card_hover": "#F9F9FB",
-        "border": "#E5E5EA", "text_primary": "#1C1C1E", "text_secondary": "#3A3A3C",
-        "text_dim": "#8E8E93", "accent": "#007AFF", "accent_hover": "#0066CC",
-        "accent_light": "#E5F1FF", "success": "#34C759", "warning": "#FF9500",
-        "danger": "#FF3B30", "waveform": "#007AFF", "spectrum": "#FF3B30",
-        "clip": "#FF0000", "lufs": "#00AA00"
+        "app": "#F5F5F7", "card": "#FFFFFF", "card_hover": "#F0F0F2",
+        "border": "#D1D1D6", "text_primary": "#1C1C1E", "text_secondary": "#3A3A3C",
+        "text_dim": "#8E8E93", "accent": "#007AFF", "accent_hover": "#0051D5",
+        "accent_light": "#D6E4FF", "success": "#34C759", "warning": "#FF9500",
+        "danger": "#FF3B30", "waveform": "#007AFF", "spectrum": "#FF6B35",
+        "clip": "#FF0000", "lufs": "#34C759"
     },
     "midnight": {
-        "app": "#0A0A1F", "card": "#151530", "card_hover": "#1F1F45",
-        "border": "#2A2A55", "text_primary": "#E0E0FF", "text_secondary": "#A0A0C0",
-        "text_dim": "#606080", "accent": "#7C4DFF", "accent_hover": "#651FFF",
-        "accent_light": "#EDE7F6", "success": "#00E676", "warning": "#FFAB40",
-        "danger": "#FF5252", "waveform": "#7C4DFF", "spectrum": "#FF4081",
-        "clip": "#FF1744", "lufs": "#00E676"
+        "app": "#0D0D1A", "card": "#1A1A2E", "card_hover": "#252540",
+        "border": "#3A3A5C", "text_primary": "#E8E8F0", "text_secondary": "#B0B0C8",
+        "text_dim": "#707090", "accent": "#9D4EDD", "accent_hover": "#7B2CBF",
+        "accent_light": "#E0AAFF", "success": "#06D6A0", "warning": "#FFB703",
+        "danger": "#EF476F", "waveform": "#9D4EDD", "spectrum": "#FF6B9D",
+        "clip": "#EF476F", "lufs": "#06D6A0"
     }
 }
 
@@ -129,6 +129,31 @@ PRESET_DESCRIPTIONS = {
     "Ambient": "Медитативный эмбиент.",
     "Dark Cinematic": "Тревожная атмосфера для хоррора.",
     "Electronic": "Энергичный танцевальный трек.",
+}
+
+BUTTON_DESCRIPTIONS = {
+    "generate": "Сгенерировать музыку по описанию. Нажми или Ctrl+G.",
+    "export": "Экспортировать трек в выбранном формате.",
+    "save": "Сохранить проект в JSON файл.",
+    "play": "Воспроизвести/остановить трек. Пробел.",
+    "folder": "Открыть папку с файлами программы.",
+    "download_wav": "Скачать трек в формате WAV (без сжатия).",
+    "download_mp3": "Скачать трек в формате MP3 (только PRO).",
+    "download_ogg": "Скачать трек в формате OGG (сжатый).",
+    "game_ready": "Создать пакет для Godot/Unity с .meta файлами.",
+    "tempo_tap": "Тапай в ритм для определения BPM вручную.",
+    "auto_tags": "Автоматически определить жанр, настроение, энергию.",
+    "fingerprint": "Скопировать уникальный отпечаток трека.",
+    "graphic_eq": "Открыть 10-полосный графический эквалайзер.",
+    "volume_automation": "Нарисовать кривую громкости мышкой.",
+    "batch_export": "Экспортировать сразу во все форматы.",
+    "ai_assistant": "Открыть AI-ассистент для голосовых команд.",
+    "settings": "Открыть настройки: язык, тема, промокод.",
+    "fullscreen": "Развернуть на весь экран. F11.",
+    "random_prompt": "Случайное описание для генерации.",
+    "loop_mode": "Бесшовное зацикливание трека для игр.",
+    "auto_fade": "Автоматический fade in/out при экспорте.",
+    "fixed_seed": "Фиксированный seed для повторяемости.",
 }
 
 RU_COMMANDS = {
@@ -224,6 +249,21 @@ LANG_UI = {
         "lufs_meter": "📏 LUFS Meter",
         "batch_export": "📦 Batch Export",
         "auto_fade": "🌊 Auto Fade",
+        "settings": "⚙️ Настройки",
+        "language": "🌐 Язык",
+        "theme": "🎨 Тема",
+        "promo": "🎟️ Промокод",
+        "license_status": "🔐 Статус лицензии",
+        "statistics": "📊 Статистика",
+        "about": "ℹ️ О программе",
+        "close": "Закрыть",
+        "ai_assistant_title": "🤖 AI Ассистент",
+        "ai_greeting": "Привет! Я AI-ассистент Aegis Audio.\n\nКоманды (рус/eng):\n• 'обрежь до 20 секунд'\n• 'добавь фейд ин'\n• 'сделай громче на 50%'\n• 'луп' / 'loop'\n• 'реверс' / 'reverse'\n• 'реверб' / 'reverb'\n• 'бас' / 'bass boost'\n• 'питч +2' / 'pitch +2'\n• 'мастер' / 'master'\n• 'сайдчейн' / 'sidechain'\n• 'винил' / 'vinyl'\n• 'экв низ +3' / 'eq low +3'\n• 'стата' / 'stats'\n• 'аккорды' / 'chords'\n• 'стемы' / 'stems'\n• 'теги' / 'tags'\n• 'фингерпринт' / 'fingerprint'\n",
+        "ai_input_placeholder": "Введи команду...",
+        "ai_send": "Отправить",
+        "ai_no_track": "Сначала сгенерируй трек.",
+        "ai_unknown": "Не понял. Попробуй: 'обрежь до 20с', 'реверб', 'сайдчейн', 'винил', 'мастер', 'стата', 'теги'",
+        "ai_error": "❌ Ошибка",
     },
     "en": {
         "generate": "⚡ Generate (Ctrl+G)", "export": "📤 Export (Ctrl+E)",
@@ -265,6 +305,21 @@ LANG_UI = {
         "lufs_meter": "📏 LUFS Meter",
         "batch_export": "📦 Batch Export",
         "auto_fade": "🌊 Auto Fade",
+        "settings": "⚙️ Settings",
+        "language": "🌐 Language",
+        "theme": "🎨 Theme",
+        "promo": "🎟️ Promo Code",
+        "license_status": "🔐 License Status",
+        "statistics": "📊 Statistics",
+        "about": "ℹ️ About",
+        "close": "Close",
+        "ai_assistant_title": "🤖 AI Assistant",
+        "ai_greeting": "Hi! I'm Aegis Audio AI assistant.\n\nCommands:\n• 'trim to 20 seconds'\n• 'add fade in'\n• 'make louder 50%'\n• 'loop'\n• 'reverse'\n• 'reverb'\n• 'bass boost'\n• 'pitch +2'\n• 'master'\n• 'sidechain'\n• 'vinyl'\n• 'eq low +3'\n• 'stats'\n• 'chords'\n• 'stems'\n• 'tags'\n• 'fingerprint'\n",
+        "ai_input_placeholder": "Type command...",
+        "ai_send": "Send",
+        "ai_no_track": "Generate a track first.",
+        "ai_unknown": "Unknown. Try: 'trim to 20s', 'reverb', 'sidechain', 'vinyl', 'master', 'stats', 'tags'",
+        "ai_error": "❌ Error",
     }
 }
 
@@ -1152,47 +1207,82 @@ class MusicLicenseGenerator:
         return game_dir
 
 
+# ===== ИСПРАВЛЕННЫЙ AI ASSISTANT =====
 class AIAssistantWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.title("AI Assistant")
-        self.geometry("380x500+850+450")
+        self.title(tr("ai_assistant_title"))
+        self.geometry("400x550+850+400")
         self.configure(fg_color=T["card"])
         self.resizable(False, False)
         self.attributes("-topmost", True)
         self.transient(app)
         self._build()
+        # ВАЖНО: даём фокус окну
+        self.after(100, self._focus_window)
+
+    def _focus_window(self):
+        """Получаем фокус окна"""
+        try:
+            self.focus_force()
+            self.chat_input.focus_set()
+        except:
+            pass
 
     def _build(self):
         for w in self.winfo_children():
             w.destroy()
+        
+        # Заголовок
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.pack(fill="x", padx=20, pady=(16, 12))
-        ctk.CTkLabel(header, text="🤖 AI Assistant", font=("Segoe UI Variable Display", 18, "bold"), text_color=T["text_primary"]).pack(side="left")
+        ctk.CTkLabel(header, text=tr("ai_assistant_title"), font=("Segoe UI Variable Display", 18, "bold"), text_color=T["text_primary"]).pack(side="left")
         ctk.CTkButton(header, text="✕", width=32, height=32, corner_radius=16, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 14), command=self.destroy).pack(side="right")
+        
+        # Чат
         chat_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         chat_frame.pack(fill="both", expand=True, padx=20, pady=(0, 12))
         self.chat_display = ctk.CTkTextbox(chat_frame, corner_radius=12, font=("Segoe UI", 12), wrap="word", fg_color=T["card_hover"], text_color=T["text_primary"], border_width=0)
         self.chat_display.pack(fill="both", expand=True, padx=12, pady=12)
-        self.chat_display.insert("1.0", "Привет! Я AI-ассистент Aegis Audio.\n\nКоманды (рус/eng):\n• 'обрежь до 20 секунд'\n• 'добавь фейд ин'\n• 'сделай громче на 50%'\n• 'луп' / 'loop'\n• 'реверс' / 'reverse'\n• 'реверб' / 'reverb'\n• 'бас' / 'bass boost'\n• 'питч +2' / 'pitch +2'\n• 'мастер' / 'master'\n• 'сайдчейн' / 'sidechain'\n• 'винил' / 'vinyl'\n• 'экв низ +3' / 'eq low +3'\n• 'стата' / 'stats'\n• 'аккорды' / 'chords'\n• 'стемы' / 'stems'\n• 'теги' / 'tags'\n• 'фингерпринт' / 'fingerprint'\n")
+        self.chat_display.insert("1.0", tr("ai_greeting"))
+        
+        # Ввод
         input_frame = ctk.CTkFrame(self, fg_color="transparent")
         input_frame.pack(fill="x", padx=20, pady=(0, 16))
-        self.chat_input = ctk.CTkEntry(input_frame, placeholder_text="Введи команду...", fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=12, text_color=T["text_primary"], height=40)
+        self.chat_input = ctk.CTkEntry(input_frame, placeholder_text=tr("ai_input_placeholder"), fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=12, text_color=T["text_primary"], height=40)
         self.chat_input.pack(side="left", fill="x", expand=True, padx=(0, 10))
+        # ВАЖНО: привязываем Return
         self.chat_input.bind("<Return>", lambda e: self._process_command())
-        ctk.CTkButton(input_frame, text="Send", width=100, height=40, corner_radius=12, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 13, "bold"), command=self._process_command).pack(side="right")
+        ctk.CTkButton(input_frame, text=tr("ai_send"), width=100, height=40, corner_radius=12, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 13, "bold"), command=self._process_command).pack(side="right")
+        
+        # Скроллинг колесом мыши
+        self.bind_all("<MouseWheel>", self._on_mousewheel)
+        self.chat_display.bind("<MouseWheel>", self._on_mousewheel)
+        self.chat_input.bind("<MouseWheel>", self._on_mousewheel)
+
+    def _on_mousewheel(self, event):
+        """Обработка колеса мыши"""
+        try:
+            self.chat_display.yview_scroll(int(-1*(event.delta/120)), "units")
+        except:
+            pass
 
     def _process_command(self):
-        command = self.chat_input.get().strip().lower()
-        if not command:
-            return
-        self.chat_input.delete(0, "end")
-        self.chat_display.insert("end", f"\nТы: {command}\n")
-        translated = self._translate_command(command)
-        response = self._handle_command(translated)
-        self.chat_display.insert("end", f"Ассистент: {response}\n")
-        self.chat_display.see("end")
+        """Обработка команды"""
+        try:
+            command = self.chat_input.get().strip().lower()
+            if not command:
+                return
+            self.chat_input.delete(0, "end")
+            self.chat_display.insert("end", f"\nТы: {command}\n")
+            translated = self._translate_command(command)
+            response = self._handle_command(translated)
+            self.chat_display.insert("end", f"Ассистент: {response}\n")
+            self.chat_display.see("end")
+        except Exception as e:
+            self.chat_display.insert("end", f"❌ Ошибка: {str(e)}\n")
+            self.chat_display.see("end")
 
     def _translate_command(self, command):
         for ru_cmd, en_cmd in RU_COMMANDS.items():
@@ -1202,9 +1292,11 @@ class AIAssistantWindow(ctk.CTkToplevel):
         return command
 
     def _handle_command(self, command):
-        if not self.app.current_audio:
-            return "Сначала сгенерируй трек."
+        """Обработка команд с полной защитой от ошибок"""
         try:
+            if not self.app.current_audio:
+                return tr("ai_no_track")
+            
             if "trim" in command:
                 match = re.search(r'(\d+)', command)
                 if match:
@@ -1314,65 +1406,88 @@ class AIAssistantWindow(ctk.CTkToplevel):
                     return "🎵 MP3 доступен. Кнопки скачивания под генерацией."
                 return "⚠️ MP3 — PRO функция. Введи промокод в настройках."
             else:
-                return "Не понял. Попробуй: 'обрежь до 20с', 'реверб', 'сайдчейн', 'винил', 'мастер', 'стата', 'теги'"
+                return tr("ai_unknown")
         except Exception as e:
-            return f"❌ Ошибка: {e}"
+            return f"{tr('ai_error')}: {str(e)}"
 
 
 class SettingsWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.title("Settings")
+        self.title(tr("settings"))
         self.geometry("440x640")
         self.configure(fg_color=T["card"])
         self.resizable(False, False)
         self.attributes("-topmost", True)
         self.transient(app)
         self._build()
+        self.after(100, self._focus_window)
+
+    def _focus_window(self):
+        try:
+            self.focus_force()
+        except:
+            pass
 
     def _build(self):
         for w in self.winfo_children():
             w.destroy()
-        ctk.CTkLabel(self, text="⚙️ Settings", font=("Segoe UI Variable Display", 24, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
+        ctk.CTkLabel(self, text=tr("settings"), font=("Segoe UI Variable Display", 24, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
+        
+        # Language
         lang_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         lang_frame.pack(fill="x", padx=20, pady=6)
-        ctk.CTkLabel(lang_frame, text="🌐 Language", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
+        ctk.CTkLabel(lang_frame, text=tr("language"), font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
         lang_btns = ctk.CTkFrame(lang_frame, fg_color="transparent")
         lang_btns.pack(fill="x", padx=15, pady=(0, 12))
-        for lang_code, lang_name, flag in [("ru", "Русский", "🇷🇺"), ("en", "English", "🇬🇧")]:
-            ctk.CTkButton(lang_btns, text=f"{flag} {lang_name}", width=160, height=36, corner_radius=8, fg_color=T["accent"] if CURRENT_LANG == lang_code else T["card"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12), command=lambda l=lang_code: self._set_lang(l)).pack(side="left", padx=5, expand=True)
+        for lang_code, lang_name, flag in [("ru", "🇷🇺 Русский", "🇷🇺"), ("en", "🇬🇧 English", "🇬🇧")]:
+            ctk.CTkButton(lang_btns, text=lang_name, width=160, height=36, corner_radius=8, fg_color=T["accent"] if CURRENT_LANG == lang_code else T["card"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12), command=lambda l=lang_code: self._set_lang(l)).pack(side="left", padx=5, expand=True)
+        
+        # Theme
         theme_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         theme_frame.pack(fill="x", padx=20, pady=6)
-        ctk.CTkLabel(theme_frame, text="🎨 Theme", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
+        ctk.CTkLabel(theme_frame, text=tr("theme"), font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
         theme_btns = ctk.CTkFrame(theme_frame, fg_color="transparent")
         theme_btns.pack(fill="x", padx=15, pady=(0, 12))
         for theme_name in ["dark", "light", "midnight"]:
             ctk.CTkButton(theme_btns, text=theme_name.capitalize(), width=110, height=36, corner_radius=8, fg_color=T["accent"] if CURRENT_THEME == theme_name else T["card"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12), command=lambda t=theme_name: self._set_theme(t)).pack(side="left", padx=5, expand=True)
+        
+        # Promo
         promo_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         promo_frame.pack(fill="x", padx=20, pady=6)
-        ctk.CTkLabel(promo_frame, text="🎟️ Promo Code", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
+        ctk.CTkLabel(promo_frame, text=tr("promo"), font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
         promo_row = ctk.CTkFrame(promo_frame, fg_color="transparent")
         promo_row.pack(fill="x", padx=15, pady=(0, 12))
         self.promo_entry = ctk.CTkEntry(promo_row, placeholder_text="BETA2026", fg_color=T["card"], border_color=T["border"], border_width=1, corner_radius=8, height=36)
         self.promo_entry.pack(side="left", fill="x", expand=True, padx=(0, 8))
         ctk.CTkButton(promo_row, text=tr("apply_code"), width=110, height=36, corner_radius=8, fg_color=T["success"], hover_color="#2BA84A", text_color="#FFFFFF", font=("Segoe UI", 12, "bold"), command=self._apply_promo).pack(side="right")
+        
+        # License Status
         lic_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         lic_frame.pack(fill="x", padx=20, pady=6)
-        ctk.CTkLabel(lic_frame, text="🔐 License Status", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
+        ctk.CTkLabel(lic_frame, text=tr("license_status"), font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
         status_text = tr("code_active") if LICENSE_MODE == "PRO" else tr("code_inactive")
         status_color = T["success"] if LICENSE_MODE == "PRO" else T["warning"]
         ctk.CTkLabel(lic_frame, text=status_text, font=("Segoe UI", 14, "bold"), text_color=status_color).pack(anchor="w", padx=15, pady=(0, 12))
+        
+        # Statistics
         stats = self.app.db.get_stats()
         stats_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         stats_frame.pack(fill="x", padx=20, pady=6)
-        ctk.CTkLabel(stats_frame, text="📊 Statistics", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
+        ctk.CTkLabel(stats_frame, text=tr("statistics"), font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
         ctk.CTkLabel(stats_frame, text=f"Total: {stats['total']} | Favorites: {stats['favorites']}\nAvg LUFS: {stats['avg_lufs']} dB", font=("Segoe UI", 12), text_color=T["text_secondary"]).pack(anchor="w", padx=15, pady=(0, 12))
+        
+        # About
         about_frame = ctk.CTkFrame(self, fg_color=T["card_hover"], corner_radius=12)
         about_frame.pack(fill="x", padx=20, pady=6)
-        ctk.CTkLabel(about_frame, text="ℹ️ About", font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
+        ctk.CTkLabel(about_frame, text=tr("about"), font=("Segoe UI", 13, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=15, pady=(12, 8))
         ctk.CTkLabel(about_frame, text="Aegis Audio Pro v3.0\nMultilingual licensing (EN/DE/FR/RU)\nQR verification | Game Ready export\nLUFS meter | Graphic EQ | Volume Automation", font=("Segoe UI", 11), text_color=T["text_secondary"], justify="left").pack(anchor="w", padx=15, pady=(0, 12))
-        ctk.CTkButton(self, text="Close", height=44, corner_radius=12, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 14, "bold"), command=self.destroy).pack(pady=16)
+        
+        ctk.CTkButton(self, text=tr("close"), height=44, corner_radius=12, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 14, "bold"), command=self.destroy).pack(pady=16)
+        
+        # Скроллинг
+        self.bind_all("<MouseWheel>", lambda e: None)
 
     def _set_lang(self, lang):
         global CURRENT_LANG
@@ -1404,18 +1519,25 @@ class ShortcutsWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.title("Keyboard Shortcuts")
+        self.title(tr("shortcuts"))
         self.geometry("400x500")
         self.configure(fg_color=T["card"])
         self.resizable(False, False)
         self.attributes("-topmost", True)
         self.transient(app)
         self._build()
+        self.after(100, self._focus_window)
+
+    def _focus_window(self):
+        try:
+            self.focus_force()
+        except:
+            pass
 
     def _build(self):
         for w in self.winfo_children():
             w.destroy()
-        ctk.CTkLabel(self, text="⌨️ Keyboard Shortcuts", font=("Segoe UI Variable Display", 20, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
+        ctk.CTkLabel(self, text=tr("shortcuts"), font=("Segoe UI Variable Display", 20, "bold"), text_color=T["text_primary"]).pack(pady=(20, 16))
         shortcuts = [
             ("Ctrl+G", "Generate track"),
             ("Ctrl+S", "Save project"),
@@ -1432,14 +1554,15 @@ class ShortcutsWindow(ctk.CTkToplevel):
             row.pack(fill="x", padx=20, pady=4)
             ctk.CTkLabel(row, text=key, font=("Consolas", 12, "bold"), text_color=T["accent"], width=100).pack(side="left", padx=10, pady=8)
             ctk.CTkLabel(row, text=desc, font=("Segoe UI", 12), text_color=T["text_primary"]).pack(side="left", padx=10, pady=8)
-        ctk.CTkButton(self, text="Close", height=40, corner_radius=10, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 13, "bold"), command=self.destroy).pack(pady=20)
+        ctk.CTkButton(self, text=tr("close"), height=40, corner_radius=10, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 13, "bold"), command=self.destroy).pack(pady=20)
+        self.bind_all("<MouseWheel>", lambda e: None)
 
 
 class GraphicEQWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.title("10-Band Graphic EQ")
+        self.title(tr("graphic_eq"))
         self.geometry("500x400")
         self.configure(fg_color=T["card"])
         self.resizable(False, False)
@@ -1447,6 +1570,13 @@ class GraphicEQWindow(ctk.CTkToplevel):
         self.transient(app)
         self.gains = [0.0] * 10
         self._build()
+        self.after(100, self._focus_window)
+
+    def _focus_window(self):
+        try:
+            self.focus_force()
+        except:
+            pass
 
     def _build(self):
         for w in self.winfo_children():
@@ -1469,7 +1599,8 @@ class GraphicEQWindow(ctk.CTkToplevel):
         btn_frame.pack(fill="x", padx=20, pady=16)
         ctk.CTkButton(btn_frame, text="Apply", width=120, height=36, corner_radius=8, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", command=self._apply).pack(side="left", padx=(0, 10))
         ctk.CTkButton(btn_frame, text="Reset", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._reset).pack(side="left", padx=(0, 10))
-        ctk.CTkButton(btn_frame, text="Close", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self.destroy).pack(side="right")
+        ctk.CTkButton(btn_frame, text=tr("close"), width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self.destroy).pack(side="right")
+        self.bind_all("<MouseWheel>", lambda e: None)
 
     def _update_gain(self, idx, value):
         self.gains[idx] = float(value)
@@ -1498,7 +1629,7 @@ class VolumeAutomationWindow(ctk.CTkToplevel):
     def __init__(self, app):
         super().__init__(app)
         self.app = app
-        self.title("Volume Automation")
+        self.title(tr("volume_automation"))
         self.geometry("600x400")
         self.configure(fg_color=T["card"])
         self.resizable(False, False)
@@ -1506,6 +1637,13 @@ class VolumeAutomationWindow(ctk.CTkToplevel):
         self.transient(app)
         self.automation_points = [(0.0, 1.0), (1.0, 1.0)]
         self._build()
+        self.after(100, self._focus_window)
+
+    def _focus_window(self):
+        try:
+            self.focus_force()
+        except:
+            pass
 
     def _build(self):
         for w in self.winfo_children():
@@ -1521,7 +1659,8 @@ class VolumeAutomationWindow(ctk.CTkToplevel):
         btn_frame.pack(fill="x", padx=20, pady=16)
         ctk.CTkButton(btn_frame, text="Apply", width=120, height=36, corner_radius=8, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", command=self._apply).pack(side="left", padx=(0, 10))
         ctk.CTkButton(btn_frame, text="Clear", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._clear).pack(side="left", padx=(0, 10))
-        ctk.CTkButton(btn_frame, text="Close", width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self.destroy).pack(side="right")
+        ctk.CTkButton(btn_frame, text=tr("close"), width=120, height=36, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self.destroy).pack(side="right")
+        self.bind_all("<MouseWheel>", lambda e: None)
 
     def _draw_automation(self):
         self.canvas.delete("all")
@@ -1606,6 +1745,7 @@ class App(ctk.CTk):
         self.current_fingerprint = ""
         self.current_lufs = -14.0
         self.auto_fade_var = ctk.BooleanVar(value=False)
+        self.graphic_eq_gains = [0.0] * 10
         self._build_ui()
         self._bind_hotkeys()
         self.after(300, self._pulse_status)
@@ -1670,9 +1810,15 @@ class App(ctk.CTk):
         ctk.CTkLabel(title_row, text="Aegis Audio Pro", font=("Segoe UI Variable Display", 30, "bold"), text_color=T["text_primary"]).pack(side="left")
         self.license_label = ctk.CTkLabel(title_row, text=f"[{LICENSE_MODE}]", font=("Segoe UI", 12, "bold"), text_color=T["success"] if LICENSE_MODE == "PRO" else T["warning"])
         self.license_label.pack(side="right", padx=(0, 10))
-        ctk.CTkButton(title_row, text="🤖 AI", width=60, height=30, corner_radius=8, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12, "bold"), command=self._open_ai_assistant).pack(side="right", padx=(0, 10))
-        ctk.CTkButton(title_row, text="⚙️", width=40, height=30, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 14), command=self._open_settings).pack(side="right", padx=(0, 10))
-        self.fs_btn = ctk.CTkButton(title_row, text="⛶", width=40, height=30, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 14), command=self._toggle_fullscreen).pack(side="right", padx=(0, 10))
+        ai_btn = ctk.CTkButton(title_row, text="🤖 AI", width=60, height=30, corner_radius=8, fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", font=("Segoe UI", 12, "bold"), command=self._open_ai_assistant)
+        ai_btn.pack(side="right", padx=(0, 10))
+        ai_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["ai_assistant"]))
+        settings_btn = ctk.CTkButton(title_row, text="⚙️", width=40, height=30, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 14), command=self._open_settings)
+        settings_btn.pack(side="right", padx=(0, 10))
+        settings_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["settings"]))
+        self.fs_btn = ctk.CTkButton(title_row, text="⛶", width=40, height=30, corner_radius=8, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], font=("Segoe UI", 14), command=self._toggle_fullscreen)
+        self.fs_btn.pack(side="right", padx=(0, 10))
+        self.fs_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["fullscreen"]))
         self.counter_label = ctk.CTkLabel(title_row, text=f"{self.track_count} {tr('tracks')}", font=("Segoe UI", 12), text_color=T["text_dim"])
         self.counter_label.pack(side="right", pady=6)
         ctk.CTkLabel(header, text="Royalty-free AI audio • Multilingual licenses • QR verified", font=("Segoe UI", 13), text_color=T["text_dim"]).pack(anchor="w", padx=22, pady=(0, 18))
@@ -1697,7 +1843,9 @@ class App(ctk.CTk):
         prompt_header = ctk.CTkFrame(prompt_card, fg_color="transparent")
         prompt_header.pack(fill="x", padx=22, pady=(16, 8))
         ctk.CTkLabel(prompt_header, text=tr("description"), font=("Segoe UI", 11, "bold"), text_color=T["text_dim"]).pack(side="left")
-        ctk.CTkButton(prompt_header, text=tr("random"), width=110, height=28, corner_radius=14, font=("Segoe UI", 11), fg_color=T["accent_light"], hover_color=T["accent_hover"], text_color=T["accent"], command=self._random_prompt).pack(side="right")
+        random_btn = ctk.CTkButton(prompt_header, text=tr("random"), width=110, height=28, corner_radius=14, font=("Segoe UI", 11), fg_color=T["accent_light"], hover_color=T["accent_hover"], text_color=T["accent"], command=self._random_prompt)
+        random_btn.pack(side="right")
+        random_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, "Случайное описание для генерации."))
         self.prompt_box = ctk.CTkTextbox(prompt_card, height=92, corner_radius=14, font=("Segoe UI", 13), wrap="word", fg_color=T["card_hover"], border_color=T["border"], border_width=1)
         self.prompt_box.pack(fill="x", padx=22, pady=(0, 10))
         self.prompt_box.insert("1.0", PRESETS["Trap"]["prompt"])
@@ -1733,8 +1881,12 @@ class App(ctk.CTk):
         self.guidance_label = settings_card._last_value_label
         loop_row = ctk.CTkFrame(settings_card, fg_color="transparent")
         loop_row.pack(fill="x", padx=22, pady=(0, 10))
-        ctk.CTkCheckBox(loop_row, text=tr("loop_mode"), variable=self.loop_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"]).pack(side="left")
-        ctk.CTkCheckBox(loop_row, text=tr("auto_fade"), variable=self.auto_fade_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"]).pack(side="left", padx=(20, 0))
+        loop_cb = ctk.CTkCheckBox(loop_row, text=tr("loop_mode"), variable=self.loop_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"])
+        loop_cb.pack(side="left")
+        loop_cb.bind("<Button-3>", lambda e: self._show_tooltip(e, "Бесшовное зацикливание трека для игр."))
+        fade_cb = ctk.CTkCheckBox(loop_row, text=tr("auto_fade"), variable=self.auto_fade_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"])
+        fade_cb.pack(side="left", padx=(20, 0))
+        fade_cb.bind("<Button-3>", lambda e: self._show_tooltip(e, "Автоматический fade in/out при экспорте."))
         batch_row = ctk.CTkFrame(settings_card, fg_color="transparent")
         batch_row.pack(fill="x", padx=22, pady=(0, 18))
         ctk.CTkLabel(batch_row, text=tr("batch"), font=("Segoe UI", 12)).pack(side="left")
@@ -1745,46 +1897,60 @@ class App(ctk.CTk):
         ctk.CTkLabel(row, text=tr("licensee"), font=("Segoe UI", 12)).pack(side="left")
         self.user_entry = ctk.CTkEntry(row, width=200, placeholder_text="User", fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=10)
         self.user_entry.pack(side="left", padx=12)
-        ctk.CTkCheckBox(row, text=tr("fixed_seed"), variable=self.seed_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"]).pack(side="left", padx=(20, 0))
+        seed_cb = ctk.CTkCheckBox(row, text=tr("fixed_seed"), variable=self.seed_var, font=("Segoe UI", 11), fg_color=T["accent"], hover_color=T["accent_hover"], checkmark_color="#FFFFFF", border_color=T["border"])
+        seed_cb.pack(side="left", padx=(20, 0))
+        seed_cb.bind("<Button-3>", lambda e: self._show_tooltip(e, "Фиксированный seed для повторяемости результатов."))
         self.seed_var.trace("w", lambda *a: self._toggle_seed())
         self.seed_entry = ctk.CTkEntry(row, width=90, placeholder_text="42", fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=10, state="disabled")
         self.seed_entry.pack(side="left", padx=10)
 
         btn_frame = ctk.CTkFrame(left, fg_color="transparent")
         btn_frame.pack(fill="x", pady=(0, 14))
-        self.generate_btn = ctk.CTkButton(btn_frame, text=tr("generate"), height=58, corner_radius=18, font=("Segoe UI Variable Display", 17, "bold"), fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", command=self._on_generate)
-        self.generate_btn.pack(side="left", fill="x", expand=True, padx=(0, 8))
-        self.export_btn = ctk.CTkButton(btn_frame, text=tr("export"), height=58, corner_radius=18, font=("Segoe UI", 14, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._export_audio, state="disabled")
-        self.export_btn.pack(side="left", fill="x", expand=True)
+        gen_btn = ctk.CTkButton(btn_frame, text=tr("generate"), height=58, corner_radius=18, font=("Segoe UI Variable Display", 17, "bold"), fg_color=T["accent"], hover_color=T["accent_hover"], text_color="#FFFFFF", command=self._on_generate)
+        gen_btn.pack(side="left", fill="x", expand=True, padx=(0, 8))
+        gen_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["generate"]))
+        exp_btn = ctk.CTkButton(btn_frame, text=tr("export"), height=58, corner_radius=18, font=("Segoe UI", 14, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._export_audio, state="disabled")
+        exp_btn.pack(side="left", fill="x", expand=True)
+        exp_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["export"]))
 
         download_frame = ctk.CTkFrame(left, fg_color="transparent")
         download_frame.pack(fill="x", pady=(0, 14))
-        self.download_wav_btn = ctk.CTkButton(download_frame, text=tr("download_wav"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=lambda: self._quick_download("wav"), state="disabled")
-        self.download_wav_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.download_mp3_btn = ctk.CTkButton(download_frame, text=tr("download_mp3"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=lambda: self._quick_download("mp3"), state="disabled")
-        self.download_mp3_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.download_ogg_btn = ctk.CTkButton(download_frame, text=tr("download_ogg"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=lambda: self._quick_download("ogg"), state="disabled")
-        self.download_ogg_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.game_ready_btn = ctk.CTkButton(download_frame, text=tr("game_ready"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["success"], hover_color="#2BA84A", text_color="#FFFFFF", command=self._export_game_ready, state="disabled")
-        self.game_ready_btn.pack(side="left", fill="x", expand=True)
+        wav_btn = ctk.CTkButton(download_frame, text=tr("download_wav"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=lambda: self._quick_download("wav"), state="disabled")
+        wav_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        wav_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["download_wav"]))
+        mp3_btn = ctk.CTkButton(download_frame, text=tr("download_mp3"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=lambda: self._quick_download("mp3"), state="disabled")
+        mp3_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        mp3_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["download_mp3"]))
+        ogg_btn = ctk.CTkButton(download_frame, text=tr("download_ogg"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=lambda: self._quick_download("ogg"), state="disabled")
+        ogg_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        ogg_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["download_ogg"]))
+        game_btn = ctk.CTkButton(download_frame, text=tr("game_ready"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["success"], hover_color="#2BA84A", text_color="#FFFFFF", command=self._export_game_ready, state="disabled")
+        game_btn.pack(side="left", fill="x", expand=True)
+        game_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["game_export"]))
 
         new_features_frame = ctk.CTkFrame(left, fg_color="transparent")
         new_features_frame.pack(fill="x", pady=(0, 14))
-        self.tempo_tap_btn = ctk.CTkButton(new_features_frame, text=tr("tempo_tap"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._tempo_tap)
-        self.tempo_tap_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.auto_tags_btn = ctk.CTkButton(new_features_frame, text=tr("auto_tags"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._generate_auto_tags, state="disabled")
-        self.auto_tags_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.fingerprint_btn = ctk.CTkButton(new_features_frame, text=tr("fingerprint"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._copy_fingerprint, state="disabled")
-        self.fingerprint_btn.pack(side="left", fill="x", expand=True)
+        tempo_btn = ctk.CTkButton(new_features_frame, text=tr("tempo_tap"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._tempo_tap)
+        tempo_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        tempo_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["tempo_tap"]))
+        tags_btn = ctk.CTkButton(new_features_frame, text=tr("auto_tags"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._generate_auto_tags, state="disabled")
+        tags_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        tags_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["auto_tags"]))
+        fp_btn = ctk.CTkButton(new_features_frame, text=tr("fingerprint"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._copy_fingerprint, state="disabled")
+        fp_btn.pack(side="left", fill="x", expand=True)
+        fp_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["fingerprint"]))
 
         advanced_features_frame = ctk.CTkFrame(left, fg_color="transparent")
         advanced_features_frame.pack(fill="x", pady=(0, 14))
-        self.graphic_eq_btn = ctk.CTkButton(advanced_features_frame, text=tr("graphic_eq"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._open_graphic_eq, state="disabled")
-        self.graphic_eq_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.volume_auto_btn = ctk.CTkButton(advanced_features_frame, text=tr("volume_automation"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._open_volume_automation, state="disabled")
-        self.volume_auto_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
-        self.batch_export_btn = ctk.CTkButton(advanced_features_frame, text=tr("batch_export"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._batch_export_all, state="disabled")
-        self.batch_export_btn.pack(side="left", fill="x", expand=True)
+        eq_btn = ctk.CTkButton(advanced_features_frame, text=tr("graphic_eq"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._open_graphic_eq, state="disabled")
+        eq_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        eq_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["graphic_eq"]))
+        vol_btn = ctk.CTkButton(advanced_features_frame, text=tr("volume_automation"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._open_volume_automation, state="disabled")
+        vol_btn.pack(side="left", fill="x", expand=True, padx=(0, 4))
+        vol_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["volume_automation"]))
+        batch_btn = ctk.CTkButton(advanced_features_frame, text=tr("batch_export"), height=40, corner_radius=12, font=("Segoe UI", 12, "bold"), fg_color=T["card_hover"], hover_color=T["border"], text_color=T["text_primary"], command=self._batch_export_all, state="disabled")
+        batch_btn.pack(side="left", fill="x", expand=True)
+        batch_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["batch_export"]))
 
         volume_frame = ctk.CTkFrame(left, fg_color=T["card"], corner_radius=12, border_color=T["border"], border_width=1)
         volume_frame.pack(fill="x", pady=(0, 14))
@@ -1854,12 +2020,15 @@ class App(ctk.CTk):
         self.result_text.pack(anchor="w", padx=22, pady=(0, 10))
         btn_row = ctk.CTkFrame(result_card, fg_color="transparent")
         btn_row.pack(fill="x", padx=22, pady=(0, 18))
-        self.play_btn = ctk.CTkButton(btn_row, text=tr("play"), width=130, height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["accent"], font=("Segoe UI", 13, "bold"), command=self._toggle_play, state="disabled")
-        self.play_btn.pack(side="left", padx=(0, 8))
-        self.save_btn = ctk.CTkButton(btn_row, text=tr("save"), width=160, height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["accent"], font=("Segoe UI", 13, "bold"), command=self._save_project, state="disabled")
-        self.save_btn.pack(side="left", padx=(0, 8))
-        self.open_btn = ctk.CTkButton(btn_row, text=tr("folder"), width=100, height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["accent"], font=("Segoe UI", 13, "bold"), command=self._open_folder, state="disabled")
-        self.open_btn.pack(side="left")
+        play_btn = ctk.CTkButton(btn_row, text=tr("play"), width=130, height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["accent"], font=("Segoe UI", 13, "bold"), command=self._toggle_play, state="disabled")
+        play_btn.pack(side="left", padx=(0, 8))
+        play_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["play"]))
+        save_btn = ctk.CTkButton(btn_row, text=tr("save"), width=160, height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["accent"], font=("Segoe UI", 13, "bold"), command=self._save_project, state="disabled")
+        save_btn.pack(side="left", padx=(0, 8))
+        save_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["save"]))
+        folder_btn = ctk.CTkButton(btn_row, text=tr("folder"), width=100, height=40, corner_radius=12, fg_color=T["card_hover"], hover_color=T["border"], text_color=T["accent"], font=("Segoe UI", 13, "bold"), command=self._open_folder, state="disabled")
+        folder_btn.pack(side="left")
+        folder_btn.bind("<Button-3>", lambda e: self._show_tooltip(e, BUTTON_DESCRIPTIONS["folder"]))
 
         ctk.CTkLabel(right, text=tr("history"), font=("Segoe UI Variable Display", 18, "bold"), text_color=T["text_primary"]).pack(anchor="w", padx=20, pady=(20, 14))
         self.search_entry = ctk.CTkEntry(right, placeholder_text=tr("search"), fg_color=T["card_hover"], border_color=T["border"], border_width=1, corner_radius=10, textvariable=self.search_var)
